@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "git": {
+    "defaultBranch": "main",
+    "featureBranchPrefix": "feature/",
+    "fixBranchPrefix": "fix/",
+    "worktreeRoot": "../{repo}.worktrees",
+    "landing": "local-merge"
+  },
+  "parallel": {
+    "maxConcurrent": 3,
+    "maxSpecsPerBatch": 5
+  },
+  "hotFiles": [
+    ".env.example"
+  ],
+  "gates": {
+    "specCritic": "always",
+    "threatModel": "when-medium-or-high",
+    "verify": "always",
+    "ui": "when-ui",
+    "secure": "always",
+    "independentReview": "when-high",
+    "dependencyReview": "always",
+    "uiLint": "when-ui"
+  },
+  "security": {
+    "asvsLevel": 2,
+    "blockingSeverities": [
+      "P0",
+      "P1"
+    ],
+    "secretScan": "always",
+    "auditCommand": null,
+    "sastCommand": null
+  },
+  "run": {
+    "maxRepairAttempts": 2,
+    "stopOnOpenQuestion": true
+  },
+  "commands": {},
+  "ui": {
+    "globs": [],
+    "tokenFiles": []
+  }
+}

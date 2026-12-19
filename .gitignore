@@ -1,0 +1,32 @@
+# secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+key.properties
+keystore.properties
+config/master.key
+.dev.vars
+
+# factory generated
+factory/board.md
+.claude/settings.local.json
+
+# build output (all stacks; trim to yours)
+node_modules/
+.next/
+.nuxt/
+.svelte-kit/
+dist/
+build/
+coverage/
+# vendor/   (PHP; Go projects may commit vendor/)
+.venv/
+__pycache__/
+target/
+.dart_tool/
+.gradle/
+# bin/ obj/  (.NET only — Rails commits bin/)

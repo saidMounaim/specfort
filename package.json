@@ -1,0 +1,42 @@
+{
+  "name": "specfort",
+  "version": "1.0.0",
+  "description": "Spec-first, security-first software factory for Claude Code & Codex \u2014 parallel features in isolated worktrees, security and UI gates, any stack.",
+  "type": "module",
+  "bin": {
+    "specfort": "bin/factory.mjs"
+  },
+  "files": [
+    "bin/",
+    ".claude/",
+    ".github/workflows/factory.yml",
+    "scripts/",
+    "factory/",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "NOTICE.md",
+    "LICENSE",
+    "gitignore.template"
+  ],
+  "scripts": {
+    "test": "node --test scripts/test/factory.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "claude-code",
+    "codex",
+    "ai-agents",
+    "spec-driven",
+    "security",
+    "workflow"
+  ],
+  "author": "Said Mounaim",
+  "license": "MIT",
+  "homepage": "https://github.com/saidMounaim/specfort#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/saidMounaim/specfort.git"
+  }
+}

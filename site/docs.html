@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Specfort docs</title>
+<meta name="claude:search" content="Documentation for Specfort, a spec-first and security-first software factory for Claude Code and Codex. Covers install, a 10-minute quickstart, core concepts, every slash command and CLI command, configuration, the spec format, the security model, the UI gate, stack detection, parallel work and troubleshooting. A searchable docs page with a sidebar and copyable code blocks.">
+<meta name="description" content="Specfort documentation: install, quickstart, concepts, commands, configuration, security model, UI gate, stack detection and troubleshooting.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,600..800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.docs{display:grid;grid-template-columns:260px minmax(0,1fr);gap:56px;max-width:var(--w);margin:0 auto;padding:0 clamp(16px,4vw,32px)}
+.side{position:sticky;top:64px;align-self:start;max-height:calc(100vh - 64px);overflow-y:auto;padding:28px 0 40px}
+.side input{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg);color:var(--ink);font:16px var(--sans);margin-bottom:18px}
+.side h4{font:600 13px/1 var(--sans);color:var(--muted);margin:20px 0 8px}
+.side a{display:block;padding:6px 10px;border-radius:5px;text-decoration:none;font-size:15px;border-left:3px solid transparent}
+.side a:hover{background:var(--panel)}
+.side a.on{border-left-color:var(--ink);background:var(--panel);font-weight:600}
+.side .empty{font-size:14px;color:var(--muted);display:none}
+.doc{padding:36px 0 96px;max-width:780px}
+.doc>section{padding:0 0 56px;border-bottom:1px solid var(--line);margin-bottom:48px}
+.doc>section:last-of-type{border:0}
+.doc h1{font-size:clamp(36px,5vw,54px);margin-bottom:16px}
+.doc h2{font-size:clamp(28px,3.4vw,36px);margin-bottom:16px}
+.doc h3{font-size:20px;margin:30px 0 10px}
+.doc p,.doc li{max-width:70ch}
+.doc p+p,.doc p+ul,.doc ul+p,.doc p+ol,.doc ol+p{margin-top:14px}
+.doc ul,.doc ol{padding-left:22px;margin:14px 0}
+.doc li+li{margin-top:6px}
+.doc .codeblock{position:relative;margin:16px 0}
+.doc .codeblock pre{background:var(--term);color:var(--term-ink);padding:16px 18px;padding-right:86px;border-radius:var(--r-sm);font-size:14px;line-height:1.6}
+.doc .codeblock pre code{background:none;padding:0;color:inherit}
+.doc .codeblock .copy{position:absolute;top:8px;right:8px;min-height:32px;min-width:64px;font-size:13px}
+.doc table{width:100%;border-collapse:collapse;margin:16px 0;font-size:15px}
+.doc th,.doc td{text-align:left;padding:10px 10px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.doc th{font-size:13.5px;color:var(--muted);font-weight:600}
+.doc td:first-child{white-space:nowrap}
+.callout{border-left:4px solid var(--ink);background:var(--panel);padding:14px 18px;border-radius:0 var(--r-sm) var(--r-sm) 0;margin:18px 0;font-size:16px}
+.callout.lime{border-color:var(--accent-ink);background:var(--accent);color:var(--accent-ink)}
+.callout.lime code{background:#ffffffaa}
+.flow{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0;align-items:center}
+.flow span{background:var(--panel-2);padding:8px 12px;border-radius:5px;font:500 14px/1 var(--mono)}
+.flow b{font-weight:400;color:var(--muted)}
+.next{display:flex;justify-content:flex-end;margin-top:28px}
+.next a{font-weight:600;text-decoration:none;border:1px solid var(--line);padding:12px 16px;border-radius:var(--r-sm)}
+.next a:hover{border-color:var(--ink)}
+.toc-mobile{display:none}
+@media(max-width:900px){
+  .docs{grid-template-columns:minmax(0,1fr);gap:0}
+  .side{display:none}
+  .toc-mobile{display:block;margin:20px 0 0;border:1px solid var(--line);border-radius:var(--r-sm);padding:4px 14px}
+  .toc-mobile summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+  .toc-mobile a{display:block;padding:7px 0;text-decoration:none}
+}
+@media(max-width:600px){.doc table{font-size:13.5px}.doc td:first-child{white-space:normal}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="Specfort home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="6" width="28" height="24" rx="2" fill="currentColor"/><rect x="2" y="2" width="6" height="6" fill="currentColor"/><rect x="13" y="2" width="6" height="6" fill="currentColor"/><rect x="24" y="2" width="6" height="6" fill="currentColor"/><path d="M11 30V20a5 5 0 0 1 10 0v10z" fill="#cdff42"/></svg>
+      Specfort <span class="muted" style="font:500 15px var(--sans);margin-left:4px">docs</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="#quickstart">Quickstart</a>
+      <a href="#commands">Commands</a>
+      <a class="keep" href="index.html">Home</a>
+      <a class="gh keep" href="https://github.com/saidMounaim/specfort">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="docs">
+<aside class="side" aria-label="Docs navigation">
+  <label for="q" class="muted" style="font-size:13px;display:block;margin-bottom:6px">Search the docs</label>
+  <input id="q" type="search" placeholder="e.g. worktree, gate, Laravel" autocomplete="off">
+  <nav id="sidenav"></nav>
+  <p class="empty" id="empty">No section matches. Try another word.</p>
+</aside>
+
+<main class="doc" id="doc">
+<details class="toc-mobile"><summary>Contents</summary><nav id="mobnav"></nav></details>
+
+<section id="intro" data-group="Start here" data-title="What is Specfort">
+  <h1>Specfort docs</h1>
+  <p class="lead muted">Specfort is a workflow you install into a project so Claude Code (and Codex) build software the way a careful senior team would: spec first, security built in, several features at once, and nothing merged without your yes.</p>
+  <h3>In one picture</h3>
+  <div class="flow"><span>/plan</span><b>→</b><span>/spec</span><b>→</b><span>you approve</span><b>→</b><span>/run</span><b>→</b><span>/ship</span></div>
+  <p>You make four kinds of decisions: <strong>the plan</strong>, <strong>the specs</strong>, <strong>the design direction</strong> and <strong>each merge</strong>. Specfort does the rest with separate agents: a spec critic, a threat modeler, builders, a verifier, a UI critic, a security auditor and a reviewer. None of them checks its own work.</p>
+  <h3>What you get</h3>
+  <ul>
+    <li><strong>Great specs</strong>: testable acceptance criteria, every UI state, an authorization matrix, abuse cases and the exact files a feature may touch.</li>
+    <li><strong>Parallel features</strong>: each in its own Git worktree and branch, scheduled so they never collide.</li>
+    <li><strong>Security gates</strong>: risk triage, threat models, an adversarial auditor, secret scanning, dependency audits and guard hooks.</li>
+    <li><strong>A UI gate</strong>: a design system, a UX spec per screen, a lint for AI-slop patterns and a fresh UI critic.</li>
+    <li><strong>Any stack</strong>: no presets — it reads what you installed (Node, Deno, Python, PHP, Ruby, Go, Flutter, Rust, JVM, .NET, Elixir, Swift), and anything else through a Makefile or justfile.</li>
+  </ul>
+  <div class="next"><a href="#install">Install →</a></div>
+</section>
+
+<section id="install" data-group="Start here" data-title="Install">
+  <h2>Install</h2>
+  <p>You need <strong>Node 18+</strong>, <strong>Git</strong> and <strong>Claude Code</strong> (Codex is optional). Specfort itself has no dependencies.</p>
+  <h3>1. Open your project</h3>
+  <p>Any project works: a fresh scaffold (<code>create-next-app</code>, <code>laravel new</code>, <code>rails new</code>, <code>flutter create</code>, <code>dotnet new</code>…) or an existing app. It must be a Git repo with at least one commit, because features are built in Git worktrees.</p>
+  <pre><code>cd my-app
+git init &amp;&amp; git add -A &amp;&amp; git commit -m "init"   # skip if it's already a repo</code></pre>
+  <h3>2. Install Specfort</h3>
+  <pre><code>npx specfort init</code></pre>
+  <p>Not on npm yet? Run it straight from GitHub: <code>npx github:saidMounaim/specfort init</code>.</p>
+  <h3>3. Check it</h3>
+  <pre><code>npx specfort doctor</code></pre>
+  <p><code>doctor</code> checks Node, Git, the install, that the guard hooks are wired, and runs the self-tests.</p>
+  <h3>Your files are safe</h3>
+  <table>
+    <thead><tr><th>If you already have</th><th>Specfort does</th></tr></thead>
+    <tbody>
+      <tr><td><code>CLAUDE.md</code></td><td>Adds one line, <code>@AGENTS.md</code>. Nothing else changes.</td></tr>
+      <tr><td><code>AGENTS.md</code></td><td>Keeps yours, puts its rules in <code>factory/AGENTS.factory.md</code> and adds a link to it.</td></tr>
+      <tr><td><code>.claude/settings.json</code></td><td>Merges permissions and hooks. Your hooks stay.</td></tr>
+      <tr><td><code>.gitignore</code></td><td>Appends only the missing lines.</td></tr>
+    </tbody>
+  </table>
+  <p>Add <code>--dry-run</code> to any installer command to see what it would change without writing anything.</p>
+  <div class="next"><a href="#quickstart">Quickstart →</a></div>
+</section>
+
+<section id="quickstart" data-group="Start here" data-title="10-minute quickstart">
+  <h2>10-minute quickstart</h2>
+  <p>Follow these steps once on a small project to see the whole loop. Type the slash commands in Claude Code.</p>
+  <h3>Step 1 — Onboard</h3>
+  <pre><code>/onboard</code></pre>
+  <p>Claude reads what you scaffolded and installed (for example "Next.js + pnpm" or "Laravel + Vite"), shows the real commands from your own scripts, and sets the one <strong>Verify</strong> command every feature must pass. Say yes to apply it.</p>
+  <h3>Step 2 — Plan</h3>
+  <pre><code>/plan</code></pre>
+  <p>A short interview about the product, users, roles and data. You get <code>factory/project-plan.md</code> and a numbered feature list in <code>factory/build-plan.md</code>:</p>
+  <pre><code>- [ ] 1. **Auth** - Sign up, sign in, sign out · needs: none
+- [ ] 2. **Profile** - Edit your own profile · needs: 1
+- [ ] 3. **Projects** - Create and list projects · needs: 1</code></pre>
+  <p><code>needs:</code> is the key to parallel work: 2 and 3 both depend only on 1, so once Auth ships they can be built at the same time.</p>
+  <h3>Step 3 — Design system (if your app has a UI)</h3>
+  <pre><code>/design system</code></pre>
+  <p>Pick one of two directions. Claude writes your design tokens and <code>factory/context/design-system.md</code>.</p>
+  <h3>Step 4 — Specs</h3>
+  <pre><code>/spec 1</code></pre>
+  <p>Read the spec in <code>factory/work/1-auth/spec.md</code>, answer any open questions, then approve it when Claude asks.</p>
+  <h3>Step 5 — Build</h3>
+  <pre><code>/run</code></pre>
+  <p>Auth gets its own worktree and goes through build, verify, UI review and security audit. You get a summary table and a "try it" line.</p>
+  <h3>Step 6 — Ship</h3>
+  <pre><code>/ship</code></pre>
+  <p>Claude re-checks the gate and asks <em>"Merge Auth into main?"</em> Say yes. Now run <code>/spec 2 3</code> → approve → <code>/run</code>, and watch two features build in parallel.</p>
+  <div class="callout lime"><strong>Tip:</strong> at any time, <code>/status</code> tells you where things stand and the single best next command.</div>
+  <div class="next"><a href="#concepts">Core concepts →</a></div>
+</section>
+
+<section id="concepts" data-group="Concepts" data-title="Core concepts">
+  <h2>Core concepts</h2>
+  <h3>Work item</h3>
+  <p>One feature or fix. It lives in its own folder, <code>factory/work/&lt;id&gt;-&lt;slug&gt;/</code>, which holds <code>spec.md</code>, <code>ui.md</code> (for UI work), <code>threat-model.md</code> (for risky work), <code>findings.md</code> and <code>review.md</code>. When it ships, the folder moves to <code>factory/history/</code>.</p>
+  <h3>Status</h3>
+  <div class="flow"><span>draft</span><b>→</b><span>approved</span><b>→</b><span>building</span><b>→</b><span>verifying</span><b>→</b><span>securing</span><b>→</b><span>reviewing</span><b>→</b><span>ready</span><b>→</b><span>shipped</span></div>
+  <p>Any item can also be <code>blocked</code>, with the reason written in its spec. Only you move an item from draft to approved.</p>
+  <h3>Fence</h3>
+  <p>The <code>touches:</code> list in a spec: every file or folder the feature may create or edit. Fences decide what can run in parallel, and in Claude Code a hook blocks edits outside the fence.</p>
+  <h3>Worktree</h3>
+  <p>A second checkout of your repo in a sibling folder (<code>../my-app.worktrees/2-profile</code>) on its own branch (<code>feature/profile</code>). Each feature is built in its own worktree, so parallel features never write to the same folder.</p>
+  <h3>Gate and receipts</h3>
+  <p>Each check (verify, ui, secure, review) writes a <strong>receipt</strong> in <code>review.md</code> with a <strong>fingerprint</strong>, a hash of the feature's code. If the code changes later, the receipt goes stale. <code>gate</code> only passes when every required receipt is current, every build step is done, no question is open and no blocking finding remains.</p>
+  <h3>Findings and severity</h3>
+  <table>
+    <thead><tr><th>Severity</th><th>Meaning</th><th>Blocks ship?</th></tr></thead>
+    <tbody>
+      <tr><td><strong>P0</strong></td><td>Exploitable now: auth bypass, IDOR, injection, secret exposure, data loss</td><td>Yes</td></tr>
+      <tr><td><strong>P1</strong></td><td>Missing control on a real boundary, broken contract, likely bug</td><td>Yes</td></tr>
+      <tr><td><strong>P2</strong></td><td>Defence-in-depth gap or maintainability risk</td><td>No</td></tr>
+      <tr><td><strong>P3</strong></td><td>Hardening idea or cleanup</td><td>No</td></tr>
+    </tbody>
+  </table>
+  <p>Only you can accept a P0 or P1, in chat. Your words and the date are recorded in <code>findings.md</code>.</p>
+  <h3>Risk level</h3>
+  <p>Every spec answers a short triage. Auth, permissions, payments, uploads, webhooks, secrets, admin or bulk deletes make it <strong>high</strong> risk. A new API route, DB table, user-rendered text or new dependency makes it at least <strong>medium</strong>. Medium and high get a threat model; high also gets an independent review.</p>
+  <div class="next"><a href="#loop">The daily loop →</a></div>
+</section>
+
+<section id="loop" data-group="Guides" data-title="The daily loop">
+  <h2>The daily loop</h2>
+  <p>After onboarding, almost every day looks like this:</p>
+  <pre><code>/spec next 3      # write the next 3 unblocked specs
+                  # read them, answer questions, approve
+/run              # build all approved, non-overlapping features in parallel
+/ship             # merge the finished ones, one by one</code></pre>
+  <h3>Writing specs well</h3>
+  <ul>
+    <li>Put your PRD path on the <code>Requirements source</code> line of <code>project-plan.md</code>. Specs copy matching lines word for word.</li>
+    <li>Answers you give are saved in <code>factory/context/decisions.md</code>, so you're never asked twice.</li>
+    <li>A spec needs a critic score of 8/10 or more before it reaches you. UI specs also need a design score of 10/12.</li>
+  </ul>
+  <h3>While <code>/run</code> works</h3>
+  <p>Each feature moves on its own. If a check finds a P0/P1, the feature goes back to the builder, up to <code>run.maxRepairAttempts</code> times (default 2), and is then marked blocked with a summary. One feature failing never stops another.</p>
+  <h3>Bugs and small changes</h3>
+  <pre><code>/fix the invoice total ignores discounts</code></pre>
+  <p>Creates a small fenced work item (<code>fix-&lt;slug&gt;</code>) with the reproduction as its first acceptance criterion and the regression test as its first step. It goes through the same gates and can run in parallel with features.</p>
+  <div class="next"><a href="#parallel">Parallel work →</a></div>
+</section>
+
+<section id="parallel" data-group="Guides" data-title="Parallel work and conflicts">
+  <h2>Parallel work and conflicts</h2>
+  <p>Specfort prevents conflicts at four levels:</p>
+  <ol>
+    <li><strong>Dependencies</strong>: <code>needs:</code> in the build plan. A feature never starts before what it needs has shipped.</li>
+    <li><strong>Fences</strong>: <code>ready</code> compares the <code>touches:</code> lists. Overlapping features wait; the rest start.</li>
+    <li><strong>Hot files</strong>: files almost every feature wants (lockfiles, schema, migrations, root config, listed in <code>hotFiles</code>) are held by one active feature at a time.</li>
+    <li><strong>Merge queue</strong>: <code>/ship</code> lands one feature, then rebases the next onto the new main and re-runs its checks before asking you.</li>
+  </ol>
+  <pre><code>node scripts/factory.mjs ready
+Active: none · free slots: 3
+
+Start now (parallel-safe):
+  ✓ 2-profile  [low]  feature/profile
+  ✓ 3-projects  [low]  feature/projects</code></pre>
+  <h3>What if one feature finishes first?</h3>
+  <p>Run <code>/ship</code>: only items in <code>ready</code> status are landed. The other keeps building on the old main. When it finishes, <code>/ship</code> rebases it, re-proves it and asks you. If the rebase conflicts, Claude aborts it and marks the feature blocked with the conflicting files. It never resolves a conflict by deleting another feature's code.</p>
+  <h3>What if a builder needs a file outside its fence?</h3>
+  <p>It stops and reports <code>FENCE: &lt;path&gt;</code>. If no other active feature holds that path, the orchestrator adds it to the fence and resumes. Otherwise the feature is blocked until the other one ships.</p>
+  <div class="callout"><strong>Limits:</strong> a fence is only as good as the spec, and git can't see logical conflicts (two features changing a shared type in compatible ways). Re-running Verify after each rebase catches those if your tests cover them.</div>
+  <div class="next"><a href="#claude-codex">Claude + Codex →</a></div>
+</section>
+
+<section id="claude-codex" data-group="Guides" data-title="Claude + Codex together">
+  <h2>Claude + Codex together</h2>
+  <p>Everything is plain files and worktrees, so you can build one feature with Claude Code and another with Codex at the same time.</p>
+  <pre><code># once: mirror skills for Codex
+node scripts/factory.mjs sync
+
+# on main: approve specs, then create both worktrees
+node scripts/factory.mjs worktree 2
+node scripts/factory.mjs worktree 3</code></pre>
+  <table>
+    <thead><tr><th>Terminal A — Claude Code</th><th>Terminal B — Codex</th></tr></thead>
+    <tbody>
+      <tr><td><code>cd ../my-app.worktrees/2-profile</code></td><td><code>cd ../my-app.worktrees/3-projects</code></td></tr>
+      <tr><td><code>/build 2</code>, <code>/verify 2</code>, <code>/secure 2</code></td><td><code>$build 3</code>, <code>$verify 3</code>, <code>$secure 3</code></td></tr>
+      <tr><td>Cross-review: <code>/review 3</code></td><td>Cross-review: <code>$review 2</code></td></tr>
+    </tbody>
+  </table>
+  <p>Then ship both from main with <code>/ship</code>. Write the tool name on each receipt's <code>Reviewer:</code> line.</p>
+  <div class="callout"><strong>Important:</strong> Claude's guard hooks don't run inside Codex. Use Codex's sandbox (workspace-write, approvals on request). The gate still checks every receipt and finding before ship. Don't run <code>/run</code> on main while building features by hand, or it may pick up the same ones.</div>
+  <div class="next"><a href="#existing">Existing codebase →</a></div>
+</section>
+
+<section id="existing" data-group="Guides" data-title="Existing codebase">
+  <h2>Existing codebase</h2>
+  <ol>
+    <li>Install as usual: <code>npx specfort init</code>.</li>
+    <li><code>/onboard</code> maps your entry points, auth setup and data models in a short summary.</li>
+    <li><code>/secure project</code> writes a security baseline to <code>factory/security-baseline.md</code>, with a "top 5 to fix" list.</li>
+    <li>Turn the P0/P1 items into work with <code>/fix</code>.</li>
+    <li>Write the build plan for new features with <code>/plan</code>.</li>
+  </ol>
+  <div class="next"><a href="#commands">Commands →</a></div>
+</section>
+
+<section id="commands" data-group="Reference" data-title="Slash commands">
+  <h2>Slash commands</h2>
+  <p>Type these in Claude Code. In Codex the same skills run with <code>$name</code> after <code>sync</code>.</p>
+  <table>
+    <thead><tr><th>Command</th><th>What it does</th><th>Changes files?</th></tr></thead>
+    <tbody>
+      <tr><td><code>/onboard</code></td><td>Detects your stack, sets commands and the Verify command, security tools, hot files, CI and hygiene. Writes the framework-specific coding and security rules for what you installed.</td><td>After your yes</td></tr>
+      <tr><td><code>/plan</code></td><td>Interview → project plan + dependency-aware build plan. <code>/plan overview</code> regenerates the overview.</td><td>After your yes</td></tr>
+      <tr><td><code>/design system</code></td><td>Design direction (two to choose from), tokens in code, component inventory.</td><td>Yes</td></tr>
+      <tr><td><code>/design &lt;ids&gt;</code></td><td>UX spec (<code>ui.md</code>) per feature: flow, wireframes, every state, final copy, UI criteria.</td><td>Yes</td></tr>
+      <tr><td><code>/design review &lt;id&gt;</code></td><td>Runs the UI critic on a built feature.</td><td>Receipts only</td></tr>
+      <tr><td><code>/spec &lt;ids&gt;</code></td><td>Writes several specs in parallel. Also <code>/spec next 3</code> and <code>--quick</code>.</td><td>Yes</td></tr>
+      <tr><td><code>/run</code></td><td>Builds every startable approved feature in parallel through all gates. <code>--resume</code>, <code>--max N</code>, or ids to limit it.</td><td>Yes, in worktrees</td></tr>
+      <tr><td><code>/build &lt;id&gt;</code></td><td>Builds or repairs one feature in its worktree.</td><td>Yes</td></tr>
+      <tr><td><code>/verify &lt;id&gt;</code></td><td>Proves one feature against its spec with a fresh verifier.</td><td>Receipts only</td></tr>
+      <tr><td><code>/secure &lt;id&gt;</code></td><td>Adversarial security review of one branch. <code>/secure project</code> audits the whole repo.</td><td>Receipts only</td></tr>
+      <tr><td><code>/review &lt;id&gt;</code></td><td>Independent code review (required for high risk).</td><td>Receipts only</td></tr>
+      <tr><td><code>/ship</code></td><td>Merge queue: gate → rebase → re-prove → ask → merge → archive.</td><td>After your yes</td></tr>
+      <tr><td><code>/fix</code></td><td>Bug, small change or vulnerability patch as a fenced work item.</td><td>Yes</td></tr>
+      <tr><td><code>/status</code></td><td>Board, blockers and the best next command.</td><td>No</td></tr>
+      <tr><td><code>/explore</code></td><td>Investigates an idea against the code: options, files, risks, size.</td><td>No</td></tr>
+      <tr><td><code>/debug</code></td><td>Reproduces and isolates a failure, then hands off to <code>/fix</code>.</td><td>No</td></tr>
+    </tbody>
+  </table>
+  <div class="next"><a href="#cli">CLI reference →</a></div>
+</section>
+
+<section id="cli" data-group="Reference" data-title="CLI reference">
+  <h2>CLI reference</h2>
+  <h3>Installer</h3>
+  <table>
+    <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>npx specfort init</code></td><td>Install into the current project. Safe to run twice.</td></tr>
+      <tr><td><code>npx specfort update</code></td><td>Refresh skills, agents, hooks, CLI and templates. Never touches your plans, specs, standards, design system or config values. Skips factory files you edited unless you pass <code>--force</code>.</td></tr>
+      <tr><td><code>npx specfort doctor</code></td><td>Check Node, Git, install, hooks, stack and self-tests.</td></tr>
+      <tr><td><code>--dry-run</code></td><td>Show what would change.</td></tr>
+    </tbody>
+  </table>
+  <h3>Project CLI: <code>node scripts/factory.mjs &lt;command&gt;</code></h3>
+  <p>No dependencies. The skills call these for you, but you can run them yourself.</p>
+  <table>
+    <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>detect [--apply] [--json]</code></td><td>Read every project root (lockfile, installed deps, your scripts) and write <code>factory/stack.json</code>. <code>--apply</code> merges hot files and audit/SAST commands into config.</td></tr>
+      <tr><td><code>board</code></td><td>Print and write <code>factory/board.md</code>: every item, status, risk, steps and worktree.</td></tr>
+      <tr><td><code>new &lt;id&gt;</code></td><td>Create a work item folder from the template.</td></tr>
+      <tr><td><code>ready [--json]</code></td><td>Which approved items can start now, as a parallel-safe batch, and why the others wait.</td></tr>
+      <tr><td><code>worktree &lt;item&gt;</code></td><td>Create the item's branch and worktree, move its folder in, set status building. Never copies <code>.env</code>.</td></tr>
+      <tr><td><code>worktree-remove &lt;item&gt;</code></td><td>Remove a clean worktree. Never forces.</td></tr>
+      <tr><td><code>set &lt;item&gt; &lt;status&gt;</code></td><td>Change an item's status.</td></tr>
+      <tr><td><code>fingerprint</code></td><td>Hash of the code this branch changes (workflow paperwork excluded).</td></tr>
+      <tr><td><code>gate &lt;item&gt;</code></td><td>Ship check: steps, questions, findings, threat model, ui.md, current receipts.</td></tr>
+      <tr><td><code>scan [files] [--staged]</code></td><td>Secret scan. Add <code>factory-scan: allow</code> on a line for a false positive.</td></tr>
+      <tr><td><code>ui-lint [files]</code></td><td>Raw colors and sizes, slop patterns and slop copy in changed UI files.</td></tr>
+      <tr><td><code>ci [--write]</code></td><td>Print (or write) a GitHub Actions workflow with one job per detected root.</td></tr>
+      <tr><td><code>archive &lt;item&gt;</code></td><td>Move a shipped item to history and tick the build plan.</td></tr>
+      <tr><td><code>sync</code></td><td>Mirror <code>.claude/skills</code> to <code>.agents/skills</code> for Codex.</td></tr>
+    </tbody>
+  </table>
+  <p>Self-tests: <code>node --test scripts/test/factory.test.mjs</code>.</p>
+  <div class="next"><a href="#config">Configuration →</a></div>
+</section>
+
+<section id="config" data-group="Reference" data-title="Configuration">
+  <h2>Configuration</h2>
+  <p>Policy lives in <code>factory/config.json</code>. Editing it asks for your confirmation in Claude Code, because it can weaken checks.</p>
+  <table>
+    <thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>git.defaultBranch</code></td><td><code>main</code></td><td>Branch features start from and merge into.</td></tr>
+      <tr><td><code>git.featureBranchPrefix</code></td><td><code>feature/</code></td><td>Branch prefix for features (<code>fixBranchPrefix</code>: <code>fix/</code>).</td></tr>
+      <tr><td><code>git.worktreeRoot</code></td><td><code>../{repo}.worktrees</code></td><td>Where worktrees are created.</td></tr>
+      <tr><td><code>git.landing</code></td><td><code>local-merge</code></td><td>Or <code>pull-request</code>: push and open a PR (each step asks you).</td></tr>
+      <tr><td><code>parallel.maxConcurrent</code></td><td><code>3</code></td><td>Features in flight at once.</td></tr>
+      <tr><td><code>parallel.maxSpecsPerBatch</code></td><td><code>5</code></td><td>Specs written in one <code>/spec</code>.</td></tr>
+      <tr><td><code>hotFiles</code></td><td>detected</td><td>Files only one active feature may hold. Filled by <code>detect --apply</code>.</td></tr>
+      <tr><td><code>gates.*</code></td><td>see file</td><td><code>specCritic</code>, <code>threatModel</code>, <code>verify</code>, <code>ui</code>, <code>secure</code>, <code>independentReview</code>, <code>dependencyReview</code>, <code>uiLint</code>.</td></tr>
+      <tr><td><code>security.asvsLevel</code></td><td><code>2</code></td><td>OWASP ASVS target level.</td></tr>
+      <tr><td><code>security.blockingSeverities</code></td><td><code>["P0","P1"]</code></td><td>Findings that block ship.</td></tr>
+      <tr><td><code>security.auditCommand</code></td><td>detected</td><td>Dependency audit, set by <code>detect --apply</code>.</td></tr>
+      <tr><td><code>security.sastCommand</code></td><td><code>null</code></td><td>Static analysis; <code>detect --apply</code> sets semgrep if it is installed.</td></tr>
+      <tr><td><code>commands</code></td><td><code>{}</code></td><td>Per-root overrides, e.g. <code>{".": {"verify": "make ci"}}</code>. Wins over detection; <code>null</code> removes a command.</td></tr>
+      <tr><td><code>ui.globs</code> / <code>ui.tokenFiles</code></td><td><code>[]</code></td><td>Override the UI files <code>ui-lint</code> checks and the token files where raw values are allowed.</td></tr>
+      <tr><td><code>run.maxRepairAttempts</code></td><td><code>2</code></td><td>Builder repair passes before an item is blocked.</td></tr>
+    </tbody>
+  </table>
+  <div class="next"><a href="#spec-format">Spec format →</a></div>
+</section>
+
+<section id="spec-format" data-group="Reference" data-title="Spec format">
+  <h2>Spec format</h2>
+  <p>Every spec starts with front matter the CLI reads:</p>
+  <pre><code>---
+id: "3"
+title: "Projects"
+kind: feature          # feature | fix
+status: draft          # only you set approved
+risk: medium           # low | medium | high
+ui: true               # true → ui.md is required
+needs: ["1"]
+touches:
+  - "src/app/projects/**"
+  - "src/lib/projects.ts"
+branch: "feature/projects"
+---</code></pre>
+  <h3>Sections</h3>
+  <ol>
+    <li><strong>Goal</strong>: two sentences.</li>
+    <li><strong>Requirements (verbatim)</strong>: lines copied from your PRD and decisions.</li>
+    <li><strong>Scope</strong>: in and out.</li>
+    <li><strong>Acceptance criteria</strong>: EARS sentences with IDs, e.g. <code>AC1 — WHEN a signed-in user submits a valid name THE SYSTEM SHALL create the project</code>, plus a state table.</li>
+    <li><strong>Security</strong>: data classes, entry points, authorization matrix, security requirements (SR), abuse cases (AB).</li>
+    <li><strong>Design</strong>: UI link, files, data contracts, new dependencies (default none).</li>
+    <li><strong>Build steps</strong>: 3–8 checkboxes, each with a Done-when. The last one is always security tests.</li>
+    <li><strong>Test plan</strong>, <strong>notes</strong>, <strong>open questions</strong>.</li>
+  </ol>
+  <div class="next"><a href="#security">Security model →</a></div>
+</section>
+
+<section id="security" data-group="Explanations" data-title="Security model">
+  <h2>Security model</h2>
+  <p>Security runs through every stage, not just the end.</p>
+  <table>
+    <thead><tr><th>Stage</th><th>What happens</th></tr></thead>
+    <tbody>
+      <tr><td>Spec</td><td>Risk triage, authorization matrix with "another user", security requirements and abuse cases that must be tested.</td></tr>
+      <tr><td>Threat model</td><td>STRIDE on the feature's data flow, for medium and high risk.</td></tr>
+      <tr><td>Build</td><td>Validate → authorize → act at every entry point; owner-scoped queries; security tests as the last step.</td></tr>
+      <tr><td>Verify</td><td>Every AC, SR and AB needs evidence. Missing evidence is a fail.</td></tr>
+      <tr><td>Secure</td><td>A fresh auditor hunts with file:line evidence, plus secret scan, dependency audit and SAST.</td></tr>
+      <tr><td>Review</td><td>An independent reviewer for high risk.</td></tr>
+      <tr><td>Ship</td><td>P0/P1 block. Only you can accept one, on the record.</td></tr>
+    </tbody>
+  </table>
+  <h3>Guard hooks (Claude Code)</h3>
+  <p><strong>Blocked:</strong> reading <code>.env</code> and key or signing files, force-push, <code>--no-verify</code>, <code>curl | sh</code>, dumping environment variables, <code>chmod 777</code>, destructive SQL and destructive migrations in every supported framework.</p>
+  <p><strong>Asks you first:</strong> push, PR actions, merge or commit to the default branch, adding any dependency, publishing, app-store submits, deploys, infrastructure changes, discarding work, and edits to settings, hooks, CI or policy files.</p>
+  <p><strong>After every write:</strong> the file is scanned for secrets.</p>
+  <div class="callout">Hooks are a safety net, not a sandbox. Keep normal permission prompts on.</div>
+  <p>The full baseline is in <code>factory/context/security-standards.md</code> (S1–S10, mapped to OWASP ASVS). Its "This project" section, written by <code>/onboard</code>, says how to apply each rule with your libraries.</p>
+  <div class="next"><a href="#ui-gate">UI gate →</a></div>
+</section>
+
+<section id="ui-gate" data-group="Explanations" data-title="The UI gate">
+  <h2>The UI gate</h2>
+  <ol>
+    <li><strong><code>/design system</code></strong> (once): two real directions, you pick one, and tokens are written where your stack expects them (CSS variables, Tailwind theme, Flutter <code>ThemeData</code>, Compose theme, MAUI resources).</li>
+    <li><strong><code>ui.md</code></strong> per feature: the design idea, a flow, wireframes, every state with final copy, a11y notes and UI acceptance criteria.</li>
+    <li><strong><code>ui-lint</code></strong> flags raw colors and sizes outside token files, gradient text, purple gradients, glass blur, heavy shadows, decorative emoji, slop words and vague buttons.</li>
+    <li><strong>The UI critic</strong> reviews screenshots at 375, 768 and 1440 px when Playwright or golden tests exist, and scores the result out of 12. It needs 10 or more, with no slop on the main flow.</li>
+  </ol>
+  <p>The full rules are in <code>.claude/skills/design/reference/anti-slop.md</code> and <code>ux-checklist.md</code>. A line can opt out with <code>ui-lint: allow — &lt;reason&gt;</code> when your design system permits it.</p>
+  <div class="next"><a href="#stacks">Your stack →</a></div>
+</section>
+
+<section id="stacks" data-group="Explanations" data-title="Your stack">
+  <h2>Your stack</h2>
+  <p>Specfort ships no framework presets. <code>node scripts/factory.mjs detect</code> reads the project as you scaffolded it and writes <code>factory/stack.json</code>:</p>
+  <ul>
+    <li><strong>Roots</strong>: every folder with a manifest (<code>package.json</code>, <code>deno.json</code>, <code>pyproject.toml</code>, <code>requirements.txt</code>, <code>composer.json</code>, <code>Gemfile</code>, <code>go.mod</code>, <code>Cargo.toml</code>, <code>pubspec.yaml</code>, <code>pom.xml</code>, Gradle, <code>*.csproj</code>, <code>mix.exs</code>, <code>Package.swift</code>), or a bare <code>Makefile</code>/<code>justfile</code>/<code>Taskfile.yml</code>.</li>
+    <li><strong>Package manager</strong>: from the lockfile that is actually there.</li>
+    <li><strong>Dependencies</strong>: the names you installed, so agents know your real framework and libraries.</li>
+    <li><strong>Commands</strong>, lowest to highest priority: the language toolchain (<code>go test</code>, <code>cargo test</code>) and tools you installed (<code>pytest</code>, <code>ruff</code>, <code>phpstan</code>…) → your manifest scripts → your <code>Makefile</code>/<code>justfile</code>/<code>Taskfile</code> targets → <code>factory/config.json → commands</code>. With no <code>verify</code>, it chains typecheck, lint, test and build.</li>
+    <li><strong>Hot files, UI and token files</strong>: lockfiles, manifests, root configs and migration folders; the UI file types present; files like <code>tokens.*</code>, <code>theme.*</code>, <code>globals.css</code>.</li>
+  </ul>
+  <h3>Override anything</h3>
+  <pre><code>"commands": { ".": { "verify": "make ci" }, "apps/api": { "test": "pnpm test:unit", "build": null } },
+"ui": { "globs": ["src/**/*.tsx"], "tokenFiles": ["src/styles/tokens.css"] }</code></pre>
+  <h3>Monorepos</h3>
+  <p><code>detect</code> walks four levels deep and lists every app. Workspace packages share the root lockfile, so install and audit run once at the root. Platform folders inside Flutter or React Native apps (<code>android/</code>, <code>ios/</code>) and Cargo/Gradle/.NET sub-modules aren't counted as separate apps.</p>
+  <h3>Framework rules</h3>
+  <p><code>/onboard</code> writes how each coding and security rule is done with your installed libraries into the "This project" sections of <code>coding-standards.md</code> and <code>security-standards.md</code>.</p>
+  <div class="next"><a href="#updating">Updating →</a></div>
+</section>
+
+<section id="updating" data-group="Help" data-title="Updating">
+  <h2>Updating</h2>
+  <pre><code>npx specfort update --dry-run   # see what would change
+npx specfort update</code></pre>
+  <p>Updated: skills, agents, hooks, the CLI, self-tests and templates. Never touched: your plans, specs, decisions, standards, design system, workflows and config values (new config keys are added). If you edited a factory file, it's skipped and listed; pass <code>--force</code> to replace it.</p>
+  <div class="next"><a href="#faq">Troubleshooting →</a></div>
+</section>
+
+<section id="faq" data-group="Help" data-title="Troubleshooting and FAQ">
+  <h2>Troubleshooting and FAQ</h2>
+  <h3>"Nothing can start now."</h3>
+  <p>Run <code>node scripts/factory.mjs ready</code>. It lists why each item waits: a dependency not shipped, open questions, a fence not filled in, an overlap with an active feature, or no free slot.</p>
+  <h3>The gate says a receipt is stale.</h3>
+  <p>Code changed after the check. Run the check again (<code>/verify</code>, <code>/secure</code>, <code>/review</code>, <code>/design review</code>).</p>
+  <h3>A hook blocked something I really need.</h3>
+  <p>Read the message: it says why. For <code>.env</code> values, give Claude the specific value in chat or put a placeholder in <code>.env.example</code>. For guardrail files, approve the prompt if you asked for that change.</p>
+  <h3>Worktrees and <code>.env</code>.</h3>
+  <p>Worktrees never get your <code>.env</code> automatically. Copy what's needed yourself into the worktree folder.</p>
+  <h3>Detect picked the wrong command.</h3>
+  <p>Detection is a starting point. <code>/onboard</code> checks it against your manifests, and you can edit the commands in <code>AGENTS.md</code>.</p>
+  <h3>Is it too heavy for a small change?</h3>
+  <p>Use <code>/fix</code> for small work. For a one-line typo, just edit it.</p>
+  <h3>Where does Specfort come from?</h3>
+  <p>It's derived from <a href="https://github.com/aiblueprinthq/ai-blueprint">AI Blueprint</a> (MIT) and adds parallel features, security and UI gates, stack-free detection and the installer. MIT licensed.</p>
+</section>
+
+<section id="layout" data-group="Help" data-title="Files and folders">
+  <h2>Files and folders</h2>
+  <pre><code>AGENTS.md                    # rules every agent follows (Claude Code, Codex…)
+CLAUDE.md                    # imports AGENTS.md
+factory/
+  config.json                # policy: gates, parallelism, branches
+  stack.json                 # generated by detect
+  project-plan.md            # product, users, roles, data
+  build-plan.md              # numbered features with needs:
+  board.md                   # generated board
+  context/                   # overview, coding, security, design system, decisions
+  work/&lt;id&gt;-&lt;slug&gt;/          # one folder per item in flight
+  history/                   # shipped items
+.claude/
+  settings.json              # permissions + guard hooks
+  hooks/                     # guard-bash, guard-files, scan-write
+  agents/                    # spec-critic, threat-modeler, builder, verifier,
+                             # ui-critic, security-auditor, reviewer
+  skills/                    # onboard plan design spec run build verify
+                             # secure review ship fix status explore debug
+scripts/factory.mjs          # the project CLI
+scripts/test/                # self-tests</code></pre>
+</section>
+</main>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span><strong>Specfort</strong> · MIT license · by <a href="https://mounaim.dev">Said Mounaim</a></span>
+    <span><a href="index.html">Home</a> · <a href="https://github.com/saidMounaim/specfort">GitHub</a> · Derived from <a href="https://github.com/aiblueprinthq/ai-blueprint">AI Blueprint</a></span>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+<script>
+{
+  const secs = [...document.querySelectorAll(".doc > section")];
+  const groups = [];
+  for (const s of secs) {
+    let g = groups.find((x) => x.name === s.dataset.group);
+    if (!g) groups.push((g = { name: s.dataset.group, items: [] }));
+    g.items.push(s);
+  }
+  const html = groups.map((g) => `<h4>${g.name}</h4>` + g.items.map((s) => `<a href="#${s.id}" data-id="${s.id}">${s.dataset.title}</a>`).join("")).join("");
+  document.getElementById("sidenav").innerHTML = html;
+  document.getElementById("mobnav").innerHTML = secs.map((s) => `<a href="#${s.id}">${s.dataset.title}</a>`).join("");
+
+  // Highlight the section in view.
+  const links = [...document.querySelectorAll("#sidenav a")];
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) links.forEach((a) => a.classList.toggle("on", a.dataset.id === e.target.id));
+  }, { rootMargin: "-20% 0px -70% 0px" });
+  secs.forEach((s) => io.observe(s));
+
+  // Search: filter the nav by section text.
+  const q = document.getElementById("q"), empty = document.getElementById("empty");
+  q.addEventListener("input", () => {
+    const t = q.value.trim().toLowerCase();
+    let shown = 0;
+    for (const a of links) {
+      const s = document.getElementById(a.dataset.id);
+      const hit = !t || s.textContent.toLowerCase().includes(t);
+      a.style.display = hit ? "" : "none";
+      if (hit) shown++;
+    }
+    for (const h of document.querySelectorAll("#sidenav h4")) {
+      let n = h.nextElementSibling, any = false;
+      while (n && n.tagName === "A") { if (n.style.display !== "none") any = true; n = n.nextElementSibling; }
+      h.style.display = any ? "" : "none";
+    }
+    empty.style.display = shown ? "none" : "block";
+  });
+  q.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { const first = links.find((a) => a.style.display !== "none"); if (first) location.hash = first.dataset.id; }
+  });
+}
+</script>
+</body>
+</html>

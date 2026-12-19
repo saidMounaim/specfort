@@ -1,0 +1,29 @@
+# Starter workflow. Run `node scripts/factory.mjs ci` after `/onboard` to generate
+# one verify job per detected project root (setup, locked install, Verify, audit).
+name: factory
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Factory tests
+        run: node --test scripts/test/factory.test.mjs
+      - name: Secret scan
+        run: node scripts/factory.mjs scan
+      - name: Dependency review (new deps on PRs)
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
