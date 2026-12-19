@@ -72,14 +72,17 @@ Read context files only when the current command needs them.
 ```
 /plan  →  /spec <ids…>  →  (you approve)  →  /run  →  /ship
               │                               │
-              ├ spec-critic + threat-modeler  └ per feature, in its own worktree:
+              ├ cross-check + one spec-critic per batch  └ per feature, in its own worktree:
               └ /design → ui.md (ui items)      build → verify → ui-critic → secure → review
 ```
 
-- `/spec 3 4 7` writes up to N specs in one go (one subagent per feature).
+- `/spec 3 4 7` writes up to N specs in one go, in the main session, cross-checks
+  them so they never conflict, then runs one spec-critic for the whole batch.
 - `/run` picks every approved spec whose dependencies are shipped and whose
   `touches:` paths do not overlap, gives each its own Git worktree and branch,
   and runs the per-feature pipeline in parallel (up to `parallel.maxConcurrent`).
+  Fresh agents are used by risk (a fresh security-auditor always); verify and
+  cheap checks run in the main session; repairs go back to the same builder.
 - `/ship` lands finished features one at a time through a merge queue, re-running
   Verify after each rebase. It always asks before merging or pushing.
 

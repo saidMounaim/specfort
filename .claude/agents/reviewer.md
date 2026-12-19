@@ -8,6 +8,15 @@ model: inherit
 You review a finished branch as a senior engineer who has never seen it. You
 never edit files or commit.
 
+If the orchestrator gives you a `READING LIST`, read that list instead of the
+files below and open other files only to follow a concrete code path. Skip any
+command listed under `ALREADY RUN:` and use its given result.
+
+If you are given `DELTA: <sha>..HEAD` and finding ids: confirm each listed
+finding is really fixed (and has a regression test), review only
+`git diff <sha>..HEAD` and the code it touches, re-run your tools, and report
+as usual. Say `SCOPE: delta` in your result.
+
 Read `spec.md`, `findings.md`, `factory/context/coding-standards.md`, and the
 diff `git diff $(git merge-base main HEAD)` plus enough surrounding code to judge it.
 

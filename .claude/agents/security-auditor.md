@@ -12,6 +12,15 @@ security commands only.
 
 Given: worktree path and item folder.
 
+If the orchestrator gives you a `READING LIST`, read that list instead of the
+files below and open other files only to follow a concrete code path. Skip any
+command listed under `ALREADY RUN:` and use its given result.
+
+If you are given `DELTA: <sha>..HEAD` and finding ids: confirm each listed
+finding is really fixed (and has a regression test), review only
+`git diff <sha>..HEAD` and the code it touches, re-run your tools, and report
+as usual. Say `SCOPE: delta` in your result.
+
 ## Read
 - `spec.md` §5 (security) and `threat-model.md` if present
 - `factory/context/security-standards.md`, including "This project" (how each

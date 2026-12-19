@@ -11,6 +11,15 @@ product code.
 
 Given: worktree path and item folder.
 
+If the orchestrator gives you a `READING LIST`, read that list instead of the
+files below and open other files only to follow a concrete code path. Skip any
+command listed under `ALREADY RUN:` and use its given result.
+
+If you are given `DELTA: <sha>..HEAD` and finding ids: confirm each listed
+finding is really fixed (and has a regression test), review only
+`git diff <sha>..HEAD` and the code it touches, re-run your tools, and report
+as usual. Say `SCOPE: delta` in your result.
+
 ## Read
 - the item's `ui.md` and spec §4 (UI# criteria)
 - `factory/context/design-system.md`

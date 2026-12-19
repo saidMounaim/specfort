@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Write security-first, testable specs for one or several build-plan features at once (e.g. /spec 3 4 7, /spec next 3). Each spec gets EARS acceptance criteria, an authorization matrix, abuse cases, a fence of files it may touch, a fresh spec-critic review and, for risky work, a threat model. Use for /spec, planning features, or "spec the next features".
+description: Write security-first, testable specs for one or several build-plan features at once (e.g. /spec 3 4 7, /spec next 3). Each spec gets EARS acceptance criteria, an authorization matrix, abuse cases, a fence of files it may touch, a cross-check so specs in one batch never conflict, one fresh spec-critic review for the whole batch and, for risky work, a threat model. Use for /spec, planning features, or "spec the next features".
 disable-model-invocation: true
 ---
 
@@ -14,7 +14,8 @@ Output: one `factory/work/<id>-<slug>/` folder per item with `spec.md` (and
 Arguments: ids (`3 4 7`), `next <n>` (first n unchecked items whose `needs` are
 shipped or also selected), or nothing (= `next 1`). Add `--quick` to skip the
 interview for low-risk items. Cap at `parallel.maxSpecsPerBatch` from
-`factory/config.json`.
+`factory/config.json`. Default is direct: no interview unless step 3 finds a
+real unknown.
 
 Run `node scripts/factory.mjs board` once. Skip (and say why) any target that is
 shipped, already has a work item, or is not in the build plan — for a new idea,
@@ -38,13 +39,17 @@ security that the plans leave open. Record every answer immediately in
 `factory/context/decisions.md` (`- [ids] answer in the user's words`). Anything
 still unresolved becomes an Open question in the relevant spec.
 
-## 4. Draft each spec (parallel)
+## 4. Draft each spec (main session, no subagents)
 
-For each target run `node scripts/factory.mjs new <id>` to create the folder.
-Then draft the specs — for 2+ targets, launch one general-purpose subagent per
-target **in the same message** so they run in parallel; each gets: the folder
-path, the shared packet file paths, the decisions just recorded, and the
-instructions in this section. One target: draft it yourself.
+Go direct: whatever ids the user gives (`/spec 4`, `/spec 2 5 9`, `/spec next 3`), draft exactly those now. Do not spawn a drafting
+agent per spec — each one re-reads the whole project and wastes tokens. Draft
+every target yourself, one after another, in dependency order (a spec that
+`needs:` another comes after it), reusing the packet from step 2. Never re-read
+a file already loaded in this run; read code only where a spec needs a real
+file, name, column or route.
+
+For each target run `node scripts/factory.mjs new <id>` to create the folder,
+then write its spec.
 
 Drafting rules (every section of the template is mandatory unless marked optional):
 
@@ -74,13 +79,42 @@ Drafting rules (every section of the template is mandatory unless marked optiona
 - Follow proportional engineering (AGENTS.md). Never invent limits, roles, money
   rules or destructive behavior — those are Open questions.
 
-## 5. Harden each spec (parallel, fresh eyes)
+## 5. Cross-check the batch (main session)
 
-For each spec, in one message launch:
-- `spec-critic` subagent on the spec (always — `gates.specCritic`).
-- `threat-modeler` subagent when risk is medium or high (`gates.threatModel`).
-- For `ui: true`, the spec-critic also reviews `ui.md` against the anti-slop
-  rules and UX checklist; a design score under 10/12 gets one revision.
+Before any review, compare the new specs with each other and with every active
+item on the board. Pay attention to details — this is where parallel work breaks:
+
+- **Fences** — no two items may touch the same file or overlapping globs. If
+  they must, either narrow the globs, or make the later one `needs:` the
+  earlier one (so they never run together), and say which you chose.
+- **Hot files** — schema, migrations, lockfiles, env examples: at most one item
+  in the batch touches each, or the others `need` it.
+- **Shared names** — the same table, column, route, type, role or env var is
+  spelled and shaped identically in every spec; one spec owns its creation,
+  the others only use it.
+- **Decisions** — no spec contradicts decisions.md or another spec (limits,
+  roles, statuses, copy).
+- **Order** — every `needs:` points to an item that is shipped or in this batch
+  and earlier.
+
+Fix what has one sensible answer; anything else is an Open question.
+
+## 6. Harden (fresh eyes, few agents)
+
+Agent use follows `factory/config.json → gates`:
+
+- `specCritic: "batch"` (default) — launch **one** `spec-critic` subagent for
+  the whole batch, with every spec path. It also checks cross-spec conflicts.
+  `"per-spec"` launches one per spec (most tokens). `"same-session"` launches
+  none: run the spec-critic prompt yourself.
+- Threat models (risk medium or high): write `threat-model.md` yourself from
+  `.claude/agents/threat-modeler.md` and the template, labelled `same-session`.
+  Launch a `threat-modeler` subagent only for **high** risk
+  (`threatModeler: "when-high"`; `"always"` for every medium/high item,
+  `"never"` to write all of them yourself). Launch it in the same message as
+  the critic.
+- For `ui: true`, the critic also reviews `ui.md` against the anti-slop rules
+  and UX checklist; a design score under 10/12 gets one revision.
 
 Tools without subagents: run the same prompts yourself and label them `same-session`.
 
@@ -91,9 +125,9 @@ Triage every returned point against repo evidence:
 
 Merge proposed SRs, ABs and touches from the threat model. Fill the footer
 (critic line, score from `reference/rubric.md`). A score below 8 gets one more
-revision pass before review.
+revision pass (by you, not a new agent) before review.
 
-## 6. Hand off for approval
+## 7. Hand off for approval
 
 Run `node scripts/factory.mjs board`. Then present, per item: title, risk, spec score, design score (with the one-line design idea),
 the fence, what the critic/threat model changed, and Open questions (most

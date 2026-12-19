@@ -44,7 +44,7 @@ truth: adapt to it instead of inventing a new look.
 
 ## /design <ids…> (per feature, called by /spec for `ui: true` items)
 
-For each item (in parallel for several, one subagent each):
+For each item, one after another in the current session (no subagent per item):
 
 1. Read the item's spec, `design-system.md`, the screens next to this feature
    in the app, and the requirements source for copy.

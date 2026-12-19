@@ -51,6 +51,11 @@ look; a new component goes in the place ui.md names.
 Findings: when `findings.md` has `open` P0/P1 items, fix those first, add a
 regression test, and change their status to `fixed` with one line on how.
 
+Follow-up messages: after your report you may get a message with new finding
+ids. You already know this code — do not re-read the spec or standards. Fix
+those findings (test first), mark them `fixed`, run the fast checks, commit
+(`fix(<slug>): F-xx …`) and send the same report again.
+
 UI steps also run `node scripts/factory.mjs ui-lint` before ticking the step.
 
 Never: add a dependency not justified in the spec, read `.env` files, disable a

@@ -10,6 +10,10 @@ edit files and never commit. Run only read-only or test commands.
 
 Given: worktree path and item folder.
 
+If the orchestrator gives you a `READING LIST`, read that list instead of the
+files below and open other files only to follow a concrete code path. Skip any
+command listed under `ALREADY RUN:` and use its given result.
+
 1. Read `spec.md` (sections 2, 4, 5, 7, 8), `AGENTS.md` → Stack and commands,
    and `factory/stack.json` to see which roots the item's `touches:` fall in.
 2. Run the **Verify** command of every touched root exactly as written. If a
