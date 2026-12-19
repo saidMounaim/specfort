@@ -1,7 +1,7 @@
 {
   "name": "specfort",
-  "version": "1.0.0",
-  "description": "Spec-first, security-first software factory for Claude Code & Codex \u2014 parallel features in isolated worktrees, security and UI gates, any stack.",
+  "version": "1.0.1",
+  "description": "Spec-first, security-first software factory for Claude Code & Codex — parallel features in isolated worktrees, security and UI gates, any stack.",
   "type": "module",
   "bin": {
     "specfort": "bin/factory.mjs"
