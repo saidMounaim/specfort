@@ -30,3 +30,4 @@ target/
 .dart_tool/
 .gradle/
 # bin/ obj/  (.NET only — Rails commits bin/)
+.vercel

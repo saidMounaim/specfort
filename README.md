@@ -79,7 +79,7 @@ own files:
   never touches your plans, specs, standards, design system or config values
   (new config keys are added). A factory file you edited is skipped unless you pass `--force`.
 
-Website and docs live in `site/` (plain HTML, no build). `.github/workflows/pages.yml` publishes them to GitHub Pages.
+Website and docs live in `site/` (plain HTML, no build). `vercel.json` serves that folder on Vercel; every push to `main` redeploys it once the repo is connected.
 
 Works the same on a fresh scaffold (`create-next-app`, `laravel new`,
 `rails new`, `flutter create`, `django-admin startproject`, `dotnet new`…) or an
