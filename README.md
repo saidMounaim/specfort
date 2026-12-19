@@ -66,7 +66,8 @@ npx specfort doctor           # check it
 npx specfort update           # later: get new versions
 ```
 
-Before it's on npm, run it straight from GitHub: `npx github:saidMounaim/specfort init`.
+Specfort is on npm as [`specfort`](https://www.npmjs.com/package/specfort). `npx` always fetches the latest
+release; to pin one, add the version: `npx specfort@1.0.1 init`.
 
 Add `--dry-run` to see what would change. The installer never overwrites your
 own files:

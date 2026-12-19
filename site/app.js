@@ -1,9 +1,20 @@
-// Shared behavior: copy buttons for install commands and docs code blocks.
+// Shared behavior: theme toggle, copy buttons for install commands and docs code blocks.
 {
+  // Theme: the head script already applied the saved choice or the system's; this flips and saves it.
+  for (const btn of document.querySelectorAll("[data-theme-toggle]")) {
+    btn.addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem("theme", next); } catch {}
+      btn.setAttribute("aria-label", `Switch to ${next === "light" ? "dark" : "light"} theme`);
+    });
+  }
+
   async function copy(text, btn) {
+    const label = btn.textContent;
     try { await navigator.clipboard.writeText(text.trim()); btn.textContent = "Copied"; }
     catch { btn.textContent = "Select it"; }
-    setTimeout(() => (btn.textContent = "Copy"), 1600);
+    setTimeout(() => (btn.textContent = label), 1600);
   }
   for (const btn of document.querySelectorAll("[data-copy]"))
     btn.addEventListener("click", () => copy(btn.dataset.copy, btn));
