@@ -32,7 +32,8 @@ queue and land items one at a time.
    Run `gate` again — it must be all ✓.
 4. **Squash commit message** — draft: `feat(<slug>): <title>` + 3–6 bullet lines
    of what changed + `Security: <risk>, findings: <summary>, threat model: <yes/no>`.
-   No AI attribution.
+   No AI attribution: never a `Co-Authored-By: Claude` trailer or a
+   "Generated with" line.
 5. **Ask** — show: item, gate output, diff stat, findings summary (including
    any accepted ones, quoting the user), the commit message. Ask: "Merge
    <item> into <defaultBranch>?" Wait for a clear yes.

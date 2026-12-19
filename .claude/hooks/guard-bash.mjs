@@ -20,6 +20,8 @@ const NEVER = [
   [/(^|[;&|(]\s*|\s)(cat|less|more|head|tail|bat|grep|rg|awk|sed|cp|mv|scp|base64|xxd|strings|source|\.|node\s+-e|python3?\s+-c)(?=\s)[^;&|]*?(^|[\s/'"=<])\.env(\.(?!example\b)[\w.-]+)?(?=\s|$|['";&|)])/i, "agents may not read or copy .env files — ask the user for the value you need"],
   [/\b(cat|less|head|tail|cp|scp|base64)\b[^;&|]*(\.pem|\.key|id_rsa|id_ed25519|\.npmrc|\.netrc|\.aws\/credentials)/i, "agents may not read key or credential files"],
   [/\bchmod\s+(-R\s+)?777\b/, "chmod 777 is never allowed"],
+  [/\bgit\b.*\b(commit|tag|notes)\b[\s\S]*(co-authored-by:[^\n]*(claude|anthropic|openai|copilot|gpt|gemini|codex|\bai\b)|generated (by|with) [^\n]*(claude|\bai\b|copilot|codex))/i, "AI attribution (Co-Authored-By: Claude, \"Generated with...\") is never allowed in commits - remove that line"],
+  [/\bgh\s+pr\s+(create|edit)\b[\s\S]*(co-authored-by:[^\n]*(claude|anthropic|copilot|codex)|generated (by|with) [^\n]*(claude|\bai\b|copilot|codex))/i, "AI attribution is never allowed in pull requests - remove that line"],
   [/\b(npm|pnpm|yarn)\s+(config\s+set|set)\s+.*(_authToken|registry)/i, "changing registry or auth tokens is never allowed"],
   [/\b(drop\s+(database|schema|table)|truncate\s+table)\b/i, "destructive SQL must be run by the user"],
   [/\b(prisma\s+migrate\s+reset|prisma\s+db\s+push\s+.*--accept-data-loss|artisan\s+(migrate:(fresh|reset|refresh)|db:wipe)|rails\s+db:(drop|reset|schema:load|purge)|rake\s+db:(drop|reset)|manage\.py\s+(flush|reset_db)|alembic\s+downgrade\s+base|dotnet\s+ef\s+database\s+drop|flyway\s+clean|supabase\s+db\s+reset|dropdb\b)/i, "data-destroying migrations/commands must be run by the user"],
