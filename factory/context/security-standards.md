@@ -140,7 +140,7 @@ Risk decides the checks: medium/high → threat model; high → code review.
 - **P2** — defence-in-depth gap or maintainability risk worth fixing before ship.
 - **P3** — hardening idea or cleanup.
 
-P0 and P1 block `/ship`. Only the user can accept a P0/P1, in chat, and the
+P0 and P1 block `/land`. Only the user can accept a P0/P1, in chat, and the
 acceptance is recorded with their words and date in the item's `findings.md`.
 
 ## This project

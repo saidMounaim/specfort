@@ -1,6 +1,6 @@
 ---
-name: run
-description: Build the next approved feature in this session. Picks the approved specs that are unblocked and do not overlap another, gives the first its own Git worktree and branch, drives it through build → verify → ui → secure → (review) itself, repairing P0/P1 findings up to a limit, then stops so the user can /clear (--all keeps going through the batch). No subagents. Stops before merging. Use for /run, /run 3, /run --all, "build the approved features", "run the factory".
+name: forge
+description: Build the next approved feature in this session. Picks the approved specs that are unblocked and do not overlap another, gives the first its own Git worktree and branch, drives it through build → verify → ui → secure → (review) itself, repairing P0/P1 findings up to a limit, then stops so the user can /clear (--all keeps going through the batch). No subagents. Stops before merging. Use for /forge, /forge 3, /forge --all, "build the approved features", "run the factory".
 disable-model-invocation: true
 ---
 
@@ -10,7 +10,7 @@ You are the orchestrator and you build. You do everything in this session:
 build each item, then run every check (verify, ui, security, review) on it.
 Never launch a subagent (a hook blocks it). Items get separate worktrees and
 branches so they stay isolated and land independently, but you work on them
-one at a time. You never merge, push or deploy; `/ship` does landing with the
+one at a time. You never merge, push or deploy; `/land` does landing with the
 user's approval.
 
 Arguments: optional item ids to restrict the batch; `--all` to go through the
@@ -32,13 +32,13 @@ node scripts/factory.mjs ready --json
   list them and ask which to resume.
 - Show the user the batch and the waiting list with reasons in a short table.
   If the batch is empty, explain the top blocker and the command that unblocks
-  it (`/spec`, approve, `/ship` a dependency), then stop.
+  it (`/spec`, approve, `/land` a dependency), then stop.
 - Two batch items that touch the same **hot file** must not both run: keep the
   lower id, leave the other waiting (the CLI already does this for active
   items; double-check `hot` in the JSON for the batch itself).
 
 Starting builds creates branches and worktrees (local, reversible), which the
-user asked for by invoking `/run`. No further approval needed for that.
+user asked for by invoking `/forge`. No further approval needed for that.
 Don't wait for a reply after showing the table: start the first item.
 
 ## 2. One item at a time
@@ -52,14 +52,14 @@ starting the next, so this session only ever has one item `building`:
    reason in its spec's Open questions and go on to the next item.
 2. Run the pipeline below on it.
 3. **Stop after one item** unless `--all` was given: report it (§5) and end
-   with "Run `/clear`, then `/run` for the next feature (or `/ship` first)."
+   with "Run `/clear`, then `/forge` for the next feature (or `/land` first)."
    A fresh session per feature keeps the context small and the work accurate.
    Blocked on its first stage (worktree or setup failure, open question)?
    Then go on to the next item instead: nothing was built yet.
 4. With `--all`, one item's failure never stops the others.
 
 Parallel work is the user's choice, not yours: they open another terminal and
-run `/run <other id>` there. Never touch an item another session is building.
+run `/forge <other id>` there. Never touch an item another session is building.
 
 ## 3. The pipeline for one item
 
@@ -132,7 +132,7 @@ When a step needs a path outside the item's `touches:`:
   Notes), then continue.
 - Otherwise mark this item `blocked` with "needs <path>, held by <other item>"
   and report it (with `--all`, go on to the next item). It resumes after the
-  other item ships (`/run --resume <id>`).
+  other item ships (`/forge --resume <id>`).
 
 Never let two worktrees edit the same file.
 
@@ -148,7 +148,7 @@ node scripts/factory.mjs gate <id>    # for each ready item
 Report a compact table: item, risk, status, design score, steps, findings (P0/P1/P2/P3 counts),
 gate result, worktree path. For each ready item add one "Try it" line from its
 spec's manual test plan. For each blocked item: the reason and the exact next
-command. Finish with: "Run `/ship` to land the ready items (I'll ask before each merge)."
+command. Finish with: "Run `/land` to land the ready items (I'll ask before each merge)."
 
 Then, if more approved items can start, name them and the command: `/clear`
-then `/run`, or `/run <id>` in a second terminal for parallel work.
+then `/forge`, or `/forge <id>` in a second terminal for parallel work.

@@ -96,7 +96,7 @@
   <h1>Specfort docs</h1>
   <p class="lead muted">Specfort is a workflow you install into a project so Claude Code (and Codex) build software the way a careful senior team would: spec first, security built in, several features at once, and nothing merged without your yes.</p>
   <h3>In one picture</h3>
-  <div class="flow"><span>/plan</span><b>→</b><span>/spec</span><b>→</b><span>you approve</span><b>→</b><span>/run</span><b>→</b><span>/ship</span></div>
+  <div class="flow"><span>/plan</span><b>→</b><span>/spec</span><b>→</b><span>you approve</span><b>→</b><span>/forge</span><b>→</b><span>/land</span></div>
   <p>You make four kinds of decisions: <strong>the plan</strong>, <strong>the specs</strong>, <strong>the design direction</strong> and <strong>each merge</strong>. Specfort does the rest. Everything runs in your main session, with no subagents: building, then every check from a written checklist (spec critique, threat model, verify, UI critique, security audit and code review). You can follow every step, and no tokens are spent on extra agents re-reading your project.</p>
   <h3>What you get</h3>
   <ul>
@@ -156,11 +156,11 @@ git init &amp;&amp; git add -A &amp;&amp; git commit -m "init"   # skip if it's 
   <pre><code>/spec 1</code></pre>
   <p>Read the spec in <code>factory/work/1-auth/spec.md</code>, answer any open questions, then approve it when Claude asks.</p>
   <h3>Step 5 — Build</h3>
-  <pre><code>/run</code></pre>
-  <p>Auth gets its own worktree (dependencies installed) and goes through build, verify, UI review and security audit, all in your session. You get a summary and a "try it" line, and <code>/run</code> stops there.</p>
-  <h3>Step 6 — Ship</h3>
-  <pre><code>/ship</code></pre>
-  <p>Claude re-checks the gate and asks <em>"Merge Auth into main?"</em> Say yes. Now <code>/clear</code>, run <code>/spec 2 3</code> → approve, then <code>/run 2</code>. Want both at once? Open a second terminal and run <code>/run 3</code> there.</p>
+  <pre><code>/forge</code></pre>
+  <p>Auth gets its own worktree (dependencies installed) and goes through build, verify, UI review and security audit, all in your session. You get a summary and a "try it" line, and <code>/forge</code> stops there.</p>
+  <h3>Step 6 — Land</h3>
+  <pre><code>/land</code></pre>
+  <p>Claude re-checks the gate and asks <em>"Merge Auth into main?"</em> Say yes. Now <code>/clear</code>, run <code>/spec 2 3</code> → approve, then <code>/forge 2</code>. Want both at once? Open a second terminal and run <code>/forge 3</code> there.</p>
   <div class="callout lime"><strong>Tip:</strong> at any time, <code>/status</code> tells you where things stand and the single best next command.</div>
   <div class="next"><a href="#concepts">Core concepts →</a></div>
 </section>
@@ -199,18 +199,18 @@ git init &amp;&amp; git add -A &amp;&amp; git commit -m "init"   # skip if it's 
   <p>After onboarding, almost every day looks like this:</p>
   <pre><code>/spec next 3      # write the next 3 unblocked specs
                   # read them, answer questions, approve
-/run              # build the next feature, then stop
-/ship             # merge it
-/clear            # fresh context, then /run for the next one</code></pre>
+/forge            # build the next feature, then stop
+/land             # merge it
+/clear            # fresh context, then /forge for the next one</code></pre>
   <h3>Writing specs well</h3>
   <ul>
     <li>Put your PRD path on the <code>Requirements source</code> line of <code>project-plan.md</code>. Specs copy matching lines word for word.</li>
     <li>Answers you give are saved in <code>factory/context/decisions.md</code>, so you're never asked twice.</li>
     <li>A spec needs a critic score of 8/10 or more before it reaches you. UI specs also need a design score of 10/12.</li>
   </ul>
-  <h3>While <code>/run</code> works</h3>
-  <p>Everything happens in your session: build, verify, UI review, security audit, review. If a check finds a P0/P1, the session repairs it, up to <code>run.maxRepairAttempts</code> times (default 2), and the feature is then marked blocked with a summary. <code>/run</code> stops after one feature so you can <code>/clear</code>: a fresh session per feature is cheaper and more accurate. <code>/run --all</code> goes through the whole batch in one session instead.</p>
-  <p>For parallel work, open a second terminal and run <code>/run &lt;id&gt;</code> there with another feature. Each session works in its own worktree; fences keep them apart.</p>
+  <h3>While <code>/forge</code> works</h3>
+  <p>Everything happens in your session: build, verify, UI review, security audit, review. If a check finds a P0/P1, the session repairs it, up to <code>run.maxRepairAttempts</code> times (default 2), and the feature is then marked blocked with a summary. <code>/forge</code> stops after one feature so you can <code>/clear</code>: a fresh session per feature is cheaper and more accurate. <code>/forge --all</code> goes through the whole batch in one session instead.</p>
+  <p>For parallel work, open a second terminal and run <code>/forge &lt;id&gt;</code> there with another feature. Each session works in its own worktree; fences keep them apart.</p>
   <h3>Bugs and small changes</h3>
   <pre><code>/fix the invoice total ignores discounts</code></pre>
   <p>Creates a small fenced work item (<code>fix-&lt;slug&gt;</code>) with the reproduction as its first acceptance criterion and the regression test as its first step. It goes through the same gates and can be in flight alongside features.</p>
@@ -224,7 +224,7 @@ git init &amp;&amp; git add -A &amp;&amp; git commit -m "init"   # skip if it's 
     <li><strong>Dependencies</strong>: <code>needs:</code> in the build plan. A feature never starts before what it needs has shipped.</li>
     <li><strong>Fences</strong>: <code>ready</code> compares the <code>touches:</code> lists. Overlapping features wait; the rest start.</li>
     <li><strong>Hot files</strong>: files almost every feature wants (lockfiles, schema, migrations, root config, listed in <code>hotFiles</code>) are held by one active feature at a time.</li>
-    <li><strong>Merge queue</strong>: <code>/ship</code> lands one feature, then rebases the next onto the new main and re-runs its checks before asking you.</li>
+    <li><strong>Merge queue</strong>: <code>/land</code> lands one feature, then rebases the next onto the new main and re-runs its checks before asking you.</li>
   </ol>
   <pre><code>node scripts/factory.mjs ready
 Active: none · free slots: 2
@@ -233,7 +233,7 @@ Start now (parallel-safe):
   ✓ 2-profile  [low]  feature/profile
   ✓ 3-projects  [low]  feature/projects</code></pre>
   <h3>What if one feature finishes first?</h3>
-  <p>Run <code>/ship</code>: only items in <code>ready</code> status are landed. The other keeps building on the old main. When it finishes, <code>/ship</code> rebases it, re-proves it and asks you. If the rebase conflicts, Claude aborts it and marks the feature blocked with the conflicting files. It never resolves a conflict by deleting another feature's code.</p>
+  <p>Run <code>/land</code>: only items in <code>ready</code> status are landed. The other keeps building on the old main. When it finishes, <code>/land</code> rebases it, re-proves it and asks you. If the rebase conflicts, Claude aborts it and marks the feature blocked with the conflicting files. It never resolves a conflict by deleting another feature's code.</p>
   <h3>What if a feature needs a file outside its fence?</h3>
   <p>The hook blocks the edit and the session stops on it. If no other active feature holds that path, it adds the path to the fence and continues. Otherwise the feature is blocked until the other one ships.</p>
   <div class="callout"><strong>Limits:</strong> a fence is only as good as the spec, and git can't see logical conflicts (two features changing a shared type in compatible ways). Re-running Verify after each rebase catches those if your tests cover them.</div>
@@ -257,8 +257,8 @@ node scripts/factory.mjs worktree 3</code></pre>
       <tr><td>Cross-review: <code>/review 3</code></td><td>Cross-review: <code>$review 2</code></td></tr>
     </tbody>
   </table>
-  <p>Then ship both from main with <code>/ship</code>. Write the tool name on each receipt's <code>Reviewer:</code> line.</p>
-  <div class="callout"><strong>Important:</strong> Claude's guard hooks don't run inside Codex. Use Codex's sandbox (workspace-write, approvals on request). The gate still checks every receipt and finding before ship. Don't run <code>/run</code> on main while building features by hand, or it may pick up the same ones.</div>
+  <p>Then ship both from main with <code>/land</code>. Write the tool name on each receipt's <code>Reviewer:</code> line.</p>
+  <div class="callout"><strong>Important:</strong> Claude's guard hooks don't run inside Codex. Use Codex's sandbox (workspace-write, approvals on request). The gate still checks every receipt and finding before ship. Don't run <code>/forge</code> on main while building features by hand, or it may pick up the same ones.</div>
   <div class="next"><a href="#existing">Existing codebase →</a></div>
 </section>
 
@@ -286,12 +286,12 @@ node scripts/factory.mjs worktree 3</code></pre>
       <tr><td><code>/design &lt;ids&gt;</code></td><td>UX spec (<code>ui.md</code>) per feature: flow, wireframes, every state, final copy, UI criteria.</td><td>Yes</td></tr>
       <tr><td><code>/design review &lt;id&gt;</code></td><td>Runs the UI critic on a built feature.</td><td>Receipts only</td></tr>
       <tr><td><code>/spec &lt;ids&gt;</code></td><td>Writes several specs in one session. Also <code>/spec next 3</code> and <code>--quick</code>.</td><td>Yes</td></tr>
-      <tr><td><code>/run</code></td><td>Builds the next startable approved feature through all gates in this session, then stops. <code>--all</code> for the whole batch, <code>--resume</code>, <code>--max N</code>, or ids to pick.</td><td>Yes, in worktrees</td></tr>
+      <tr><td><code>/forge</code></td><td>Builds the next startable approved feature through all gates in this session, then stops. <code>--all</code> for the whole batch, <code>--resume</code>, <code>--max N</code>, or ids to pick.</td><td>Yes, in worktrees</td></tr>
       <tr><td><code>/build &lt;id&gt;</code></td><td>Builds or repairs one feature in its worktree.</td><td>Yes</td></tr>
       <tr><td><code>/verify &lt;id&gt;</code></td><td>Proves one feature against its spec: every criterion needs evidence.</td><td>Receipts only</td></tr>
       <tr><td><code>/secure &lt;id&gt;</code></td><td>Adversarial security review of one branch. <code>/secure project</code> audits the whole repo.</td><td>Receipts only</td></tr>
       <tr><td><code>/review &lt;id&gt;</code></td><td>Independent code review (required for high risk).</td><td>Receipts only</td></tr>
-      <tr><td><code>/ship</code></td><td>Merge queue: gate → rebase → re-prove → ask → merge → archive.</td><td>After your yes</td></tr>
+      <tr><td><code>/land</code></td><td>Merge queue: gate → rebase → re-prove → ask → merge → archive.</td><td>After your yes</td></tr>
       <tr><td><code>/fix</code></td><td>Bug, small change or vulnerability patch as a fenced work item.</td><td>Yes</td></tr>
       <tr><td><code>/status</code></td><td>Board, blockers and the best next command.</td><td>No</td></tr>
       <tr><td><code>/explore</code></td><td>Investigates an idea against the code: options, files, risks, size.</td><td>No</td></tr>
@@ -349,7 +349,7 @@ node scripts/factory.mjs worktree 3</code></pre>
       <tr><td><code>git.worktreeRoot</code></td><td><code>../{repo}.worktrees</code></td><td>Where worktrees are created, next to the project by default. <code>~</code> is your home folder, e.g. <code>~/.specfort-worktrees/{repo}</code>. The folder is removed when its last worktree is.</td></tr>
       <tr><td><code>git.worktreeSetup</code></td><td><code>install</code></td><td>What prepares a new worktree before building: <code>install</code> runs each root's locked install (<code>npm ci</code>, <code>composer install</code>…), <code>none</code> skips it, any other text is run as a command.</td></tr>
       <tr><td><code>git.landing</code></td><td><code>local-merge</code></td><td>Or <code>pull-request</code>: push and open a PR (each step asks you).</td></tr>
-      <tr><td><code>parallel.maxConcurrent</code></td><td><code>2</code></td><td>Features in flight at once (open worktrees, and the size of one <code>/run</code> batch).</td></tr>
+      <tr><td><code>parallel.maxConcurrent</code></td><td><code>2</code></td><td>Features in flight at once (open worktrees, and the size of one <code>/forge</code> batch).</td></tr>
       <tr><td><code>parallel.maxSpecsPerBatch</code></td><td><code>5</code></td><td>Specs written in one <code>/spec</code>.</td></tr>
       <tr><td><code>hotFiles</code></td><td>detected</td><td>Files only one active feature may hold. Filled by <code>detect --apply</code>.</td></tr>
       <tr><td><code>security.asvsLevel</code></td><td><code>2</code></td><td>OWASP ASVS target level.</td></tr>
@@ -494,8 +494,8 @@ factory/
   hooks/                     # guard-bash, guard-files, guard-agents (no subagents), scan-write
   checks/                    # spec-critic, threat-modeler, verifier, ui-critic,
                              # security-auditor, reviewer (main session)
-  skills/                    # onboard plan design spec run build verify
-                             # secure review ship fix status explore debug
+  skills/                    # onboard plan design spec forge build verify
+                             # secure review land fix status explore debug
 scripts/factory.mjs          # the project CLI
 scripts/test/                # self-tests</code></pre>
 </section>

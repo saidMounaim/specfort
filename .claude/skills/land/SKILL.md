@@ -1,6 +1,6 @@
 ---
-name: ship
-description: Land finished work items one at a time through a merge queue — re-check gates, rebase onto the latest default branch, re-run Verify and the secret scan, then merge only after the user says yes; archive the item and clean up its worktree. Use for /ship, /ship 3, "merge the ready features", "land it".
+name: land
+description: Land finished work items one at a time through a merge queue — re-check gates, rebase onto the latest default branch, re-run Verify and the secret scan, then merge only after the user says yes; archive the item and clean up its worktree. Use for /land, /land 3, "merge the ready features", "land it".
 disable-model-invocation: true
 ---
 
@@ -57,5 +57,5 @@ since the default branch moved.
 ## 3. Finish
 
 `node scripts/factory.mjs board`. Report what landed, what is blocked and why,
-and which approved items are now unblocked (suggest `/run`). Never push the
+and which approved items are now unblocked (suggest `/forge`). Never push the
 default branch unless the user asks; when they do, that's a separate yes.

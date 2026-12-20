@@ -12,4 +12,4 @@ disable-model-invocation: true
    subagent). Label the receipt `same-session`.
 3. Confirm P0/P1 findings against the code, record them in `findings.md`, and
    write `## review — pass|changes-requested` in `review.md` with the fingerprint.
-4. Pass → `set <id> ready`, suggest `/ship`. Changes requested → `set <id> building`, suggest `/build <id>`.
+4. Pass → `set <id> ready`, suggest `/land`. Changes requested → `set <id> building`, suggest `/build <id>`.

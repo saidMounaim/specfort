@@ -130,7 +130,7 @@ important first). Then ask in one AskUserQuestion (multiSelect) which specs to
 approve. Never approve on the user's behalf.
 
 On approval (in chat, by the user): `node scripts/factory.mjs set <id> approved`
-and add the date to the footer's "Approved by user" line. Then suggest `/run`.
+and add the date to the footer's "Approved by user" line. Then suggest `/forge`.
 
 If the user answers open questions instead, record them in decisions.md, update
 the spec(s), clear the questions, and ask for approval again.

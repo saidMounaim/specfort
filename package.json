@@ -1,6 +1,6 @@
 {
   "name": "specfort",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Spec-first, security-first software factory for Claude Code & Codex — isolated features in worktrees, security and UI gates, one session with no subagents, any stack.",
   "type": "module",
   "bin": {

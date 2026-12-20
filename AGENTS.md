@@ -40,7 +40,7 @@ repo-native option and note it in the spec.
 
 ## Workflow
 
-`/plan` → `/spec <ids…>` → user approves → `/run` → `/ship`. Small changes and
+`/plan` → `/spec <ids…>` → user approves → `/forge` → `/land`. Small changes and
 bugs: `/fix`. One stage: `/build`, `/verify`, `/secure`, `/review <id>`.
 Read-only: `/status`, `/explore`, `/debug`. UI: `/design system` once, then
 `/design <ids>`; every user-facing item needs a `ui.md` and a UI check score of
@@ -49,9 +49,9 @@ Read-only: `/status`, `/explore`, `/debug`. UI: `/design system` once, then
 - **No subagents.** Everything runs in the main session; a hook blocks every
   `Agent`/`Task` call. Building follows `.claude/skills/build/SKILL.md`;
   checks are checklists in `.claude/checks/`; receipts say `same-session`.
-- **One feature, one worktree, one branch.** `/run` takes one feature to
+- **One feature, one worktree, one branch.** `/forge` takes one feature to
   `ready` and stops, so the user can `/clear` before the next. For parallel
-  work the user opens another terminal and runs `/run <other id>`.
+  work the user opens another terminal and runs `/forge <other id>`.
 - Policy lives in `factory/config.json`, plans in `factory/*.md`, standards in
   `factory/context/`. Read a context file only when the current command needs it.
 
@@ -59,7 +59,7 @@ Read-only: `/status`, `/explore`, `/debug`. UI: `/design system` once, then
 
 - Never edit another item's folder or another worktree.
 - Edit only paths in the spec's `touches:` (a hook enforces it). Needing
-  another file means stop and decide per `/run` §4.
+  another file means stop and decide per `/forge` §4.
 - Hot files (`hotFiles` in config: lockfiles, schema, migrations, env
   examples, root config) belong to one active item at a time.
 - Worktrees never receive real `.env` files automatically. Ask the user.

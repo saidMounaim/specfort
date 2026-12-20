@@ -203,7 +203,7 @@
       <li><div class="box"><b>UI</b><small>Design tokens only, every state designed, no AI slop. Scored out of 12.</small></div></li>
       <li><div class="box"><b>Secure</b><small>An adversarial auditor hunts IDOR, injection and leaks, plus secret scan and audit.</small></div></li>
       <li><div class="box"><b>Review</b><small>An independent reviewer for high-risk work. Another model is even better.</small></div></li>
-      <li class="ship"><div class="box"><b>Ship</b><small>One at a time. Rebase, re-prove, then you say yes.</small></div></li>
+      <li class="ship"><div class="box"><b>Land</b><small>One at a time. Rebase, re-prove, then you say yes.</small></div></li>
     </ol>
     <div class="lanes" aria-hidden="true">
       <div class="lane"><span>2-profile · building</span></div>
@@ -224,8 +224,8 @@
     <div class="steps">
       <div class="step card"><code class="big">/plan</code><h3>Plan the product</h3><p class="muted">A short interview turns into a project plan and a numbered feature list with dependencies.</p><p class="you"><span>Your call</span>Approve the feature list.</p></div>
       <div class="step card"><code class="big">/spec 2 3</code><h3>Write the specs</h3><p class="muted">Several specs at once, each with acceptance criteria, security requirements, abuse cases, a UX spec and the files it may touch.</p><p class="you"><span>Your call</span>Answer open questions and approve.</p></div>
-      <div class="step card"><code class="big">/run</code><h3>Build, then prove</h3><p class="muted">The next unblocked feature gets its own worktree. Your session builds it, verifies it, reviews the UI, audits security and repairs what it finds. No subagents. Want two at once? Run <code>/run 3</code> in a second terminal.</p><p class="you"><span>Your call</span>Nothing. Come back later.</p></div>
-      <div class="step card"><code class="big">/ship</code><h3>Land, one by one</h3><p class="muted">Gate check, rebase on main, re-run the proof, then merge, archive and clean up.</p><p class="you"><span>Your call</span>Say yes to each merge.</p></div>
+      <div class="step card"><code class="big">/forge</code><h3>Build, then prove</h3><p class="muted">The next unblocked feature gets its own worktree. Your session builds it, verifies it, reviews the UI, audits security and repairs what it finds. No subagents. Want two at once? Run <code>/forge 3</code> in a second terminal.</p><p class="you"><span>Your call</span>Nothing. Come back later.</p></div>
+      <div class="step card"><code class="big">/land</code><h3>Land, one by one</h3><p class="muted">Gate check, rebase on main, re-run the proof, then merge, archive and clean up.</p><p class="you"><span>Your call</span>Say yes to each merge.</p></div>
     </div>
   </div>
 </section>
@@ -242,7 +242,7 @@
         <div><i>01</i><p><strong>Dependencies.</strong> <code>· needs: 1</code> in the build plan means a feature can't start before feature 1 has shipped.</p></div>
         <div><i>02</i><p><strong>File fences.</strong> Each spec lists the files it may touch. Features with overlapping fences never run together, and a hook blocks any edit across a fence.</p></div>
         <div><i>03</i><p><strong>Hot files.</strong> Lockfiles, schema, migrations and root config are held by one feature at a time.</p></div>
-        <div><i>04</i><p><strong>Merge queue.</strong> <code>/ship</code> lands one feature, rebases the next onto the new main, and re-runs its checks. Conflicts block; they're never auto-resolved by deleting code.</p></div>
+        <div><i>04</i><p><strong>Merge queue.</strong> <code>/land</code> lands one feature, rebases the next onto the new main, and re-runs its checks. Conflicts block; they're never auto-resolved by deleting code.</p></div>
       </div>
       <div class="stack-col">
         <div class="term"><div class="bar"><i></i><i></i><i></i><span>node scripts/factory.mjs ready</span></div><pre><span class="c">Active: none · free slots: 2</span>

@@ -21,7 +21,7 @@ Modes: `/secure <id>` (one item's branch — the normal gate) · `/secure projec
    Test) and a `## secure — pass|fail` receipt in `review.md` with tool output
    lines and the fingerprint.
 5. Pass → high risk: `set <id> reviewing` and suggest `/review <id>`; otherwise
-   `set <id> ready` and suggest `/ship`. Fail → `set <id> building`, suggest `/build <id>`.
+   `set <id> ready` and suggest `/land`. Fail → `set <id> building`, suggest `/build <id>`.
 
 Only the user can accept a P0/P1 — in chat, for that finding. Record it as
 `accepted` with their words and the date. Never accept on their behalf, and

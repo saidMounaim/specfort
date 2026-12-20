@@ -45,7 +45,7 @@ truth: adapt to it instead of inventing a new look.
 
 **Scope.** `/design system` only writes `factory/context/design-system.md`
 and the token files. It never creates a work item and never starts `/fix`,
-`/spec`, `/build`, `/run`, `/verify`, `/secure`, `/review` or any subagent.
+`/spec`, `/build`, `/forge`, `/verify`, `/secure`, `/review` or any subagent.
 A dev-only preview page of every token and component is made only if the user
 asks for one.
 
@@ -73,7 +73,7 @@ When the visual matters a lot (landing page, onboarding, a hero screen), also
 offer 2 directions as quick static HTML mockups using the real tokens, and let
 the user pick before the spec is approved.
 
-## /design review <id> (after build, called by /run for `ui: true` items)
+## /design review <id> (after build, called by /forge for `ui: true` items)
 
 Follow `.claude/checks/ui-critic.md` yourself, in this session (no subagent).
 Record the findings in `findings.md` (slop or a11y failures on the primary flow

@@ -142,7 +142,7 @@ Conventions, gotchas, the simplest-option choices already made (and why).
 ## 10. Open questions
 
 Only decisions that change behavior, data, security or cost. Empty = none.
-`/run` will not start an item with open questions.
+`/forge` will not start an item with open questions.
 
 ---
 <!-- Filled by /spec -->

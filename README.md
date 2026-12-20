@@ -7,7 +7,7 @@ A spec-first, **security-first**, **stack-agnostic** workflow for Claude Code
 the same gates — **all in one session, with no subagents**. Derived from [AI Blueprint](https://github.com/aiblueprinthq/ai-blueprint) (MIT).
 
 ```
-/plan ─▶ /spec 3 4 7 ─▶ you approve ─▶ /run (one feature per session) ─▶ /ship
+/plan ─▶ /spec 3 4 7 ─▶ you approve ─▶ /forge (one feature per session) ─▶ /land
           │                            │  1. feature 3 ▸ build ▸ verify ▸ secure ─┐
           ├ interview (≤4 questions)   │  2. feature 4 ▸ build ▸ verify ▸ secure ─┼▶ merge queue
           ├ critique (same session)    │  3. feature 7 ▸ build ▸ verify ▸ secure ▸ review ─┘  (asks per merge)
@@ -19,7 +19,7 @@ the same gates — **all in one session, with no subagents**. Derived from [AI B
 | | AI Blueprint | Specfort |
 |---|---|---|
 | Work in flight | one `current-feature.md` per checkout | a folder per item in `factory/work/`, many at once |
-| Parallelism | manual clones/worktrees | `/run` schedules by `needs:` + `touches:` fences, creates worktrees, builds and checks each feature in the main session (no subagents), `/ship` merge queue |
+| Parallelism | manual clones/worktrees | `/forge` schedules by `needs:` + `touches:` fences, creates worktrees, builds and checks each feature in the main session (no subagents), `/land` merge queue |
 | Spec | goal, steps, done-when | + EARS acceptance criteria, state table, risk triage, auth matrix, abuse cases, file fence, 10-point rubric, always-on critic |
 | Security | optional audit lens | mandatory `/secure` gate, STRIDE threat model for medium/high risk, independent review for high risk, secret scan, dependency audit |
 | UI/UX | — | `/design system` (direction, tokens, components), `ui.md` per feature (flow, wireframes, every state, final copy), anti-slop rules, a UI critique with screenshots, 12-point design score as a ship gate |
@@ -84,7 +84,7 @@ Website and docs live in `site/` (plain HTML, no build). `vercel.json` serves th
 
 Works the same on a fresh scaffold (`create-next-app`, `laravel new`,
 `rails new`, `flutter create`, `django-admin startproject`, `dotnet new`…) or an
-existing codebase. Then in Claude Code: `/onboard` → `/plan` → `/design system` → `/spec next 3` → approve → `/run` → `/ship`.
+existing codebase. Then in Claude Code: `/onboard` → `/plan` → `/design system` → `/spec next 3` → approve → `/forge` → `/land`.
 
 ## Commands
 
@@ -94,9 +94,9 @@ existing codebase. Then in Claude Code: `/onboard` → `/plan` → `/design syst
 | `/design system` · `/design <ids>` · `/design review <id>` | Design system once; UX spec per feature; UI critique of the built screens |
 | `/plan` · `/plan overview` | Interview → project plan + dependency-aware build plan → overview |
 | `/spec 3 4 7` · `/spec next 3` | Write several specs in one session, critique + threat model, ask for approval |
-| `/run` · `/run <id>` · `/run --all` · `/run --resume` | Build the next unblocked approved item in its own worktree through every gate, then stop (`--all`: the whole batch) |
+| `/forge` · `/forge <id>` · `/forge --all` · `/forge --resume` | Build the next unblocked approved item in its own worktree through every gate, then stop (`--all`: the whole batch) |
 | `/build` `/verify` `/secure` `/review` `<id>` | Run one stage for one item |
-| `/ship` | Merge queue: gate → rebase → re-verify → ask → squash-merge → archive |
+| `/land` | Merge queue: gate → rebase → re-verify → ask → squash-merge → archive |
 | `/fix` | Bug / small change / vuln patch as a fenced item with the same gates |
 | `/secure project` | Whole-codebase security baseline |
 | `/status` · `/explore` · `/debug` | Read-only helpers |
@@ -112,7 +112,7 @@ Self-tests: `node --test scripts/test/factory.test.mjs`.
 - **Hot files** (lockfiles, schema, migrations, root config) are held by one item at a time.
 - **Fingerprinted receipts** — every gate records a hash of the branch's code;
   any later change makes the receipt stale, and `gate` refuses to ship.
-- **Merge queue** — `/ship` lands one item, rebases the rest, re-proves them.
+- **Merge queue** — `/land` lands one item, rebases the rest, re-proves them.
 
 ## One session, no subagents
 
@@ -120,15 +120,15 @@ Everything runs in the session you're typing in: building, every check, every
 repair. A hook blocks subagents, so nothing works in the background where you
 can't follow it.
 
-- **One feature per session.** `/run` takes the next feature to `ready` and
-  stops. `/ship` it, `/clear`, then `/run` again: a fresh context per feature is
-  cheaper and more accurate. `/run --all` does the whole batch in one go.
-- **Parallel when you want it.** Open a second terminal and run `/run <id>`
+- **One feature per session.** `/forge` takes the next feature to `ready` and
+  stops. `/land` it, `/clear`, then `/forge` again: a fresh context per feature is
+  cheaper and more accurate. `/forge --all` does the whole batch in one go.
+- **Parallel when you want it.** Open a second terminal and run `/forge <id>`
   with another feature. Each session works in its own worktree.
 - **Worktrees** go next to the project (`../<repo>.worktrees/<item>`), or
   wherever `git.worktreeRoot` says (`~/.specfort-worktrees/{repo}` works).
   A new worktree gets its dependencies installed first (`git.worktreeSetup`).
-  `/ship` removes it, and the folder goes with the last one.
+  `/land` removes it, and the folder goes with the last one.
 
 ## Security model
 
@@ -158,7 +158,7 @@ factory/
   settings.json            # permissions + hooks
   hooks/                   # guard-bash, guard-files, guard-agents (blocks every subagent), scan-write
   checks/                  # spec-critic, threat-modeler, verifier, ui-critic, security-auditor, reviewer (main session)
-  skills/                  # onboard plan design spec run build verify secure review ship fix status explore debug
+  skills/                  # onboard plan design spec forge build verify secure review land fix status explore debug
 scripts/factory.mjs        # detect, ci, board, scheduler, worktrees, gate, secret scan, ui-lint
 scripts/test/              # node --test suite (detect fixtures, hooks, scanner, gate)
 .github/workflows/factory.yml

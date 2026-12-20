@@ -2,7 +2,7 @@
 
 Ledger for this work item. IDs never reuse. Status: `open` → `fixed` (repair
 committed) → `closed` (a later audit confirmed) · or `accepted` (user said so in
-chat; quote them). Open or fixed P0/P1 block `/ship`.
+chat; quote them). Open or fixed P0/P1 block `/land`.
 
 <!--
 ### F-01 [P1] open — <title>

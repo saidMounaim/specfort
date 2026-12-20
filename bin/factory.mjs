@@ -29,6 +29,8 @@ const RETIRED = [
   "factory/stacks",
   // No subagents any more: checks are checklists in .claude/checks/, building is /build in the main session.
   ".claude/agents",
+  // Renamed: Claude Code has built-in /ship and /run, which hide project skills of the same name.
+  ".claude/skills/ship", ".claude/skills/run",
 ];
 // Seeded once: yours after install — `update` never overwrites them.
 const SEEDED = [
