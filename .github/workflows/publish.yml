@@ -2,7 +2,8 @@ name: publish
 
 # Publishes Specfort to npm when a version tag (v1.2.3) is pushed.
 # Release: `npm version minor && git push --follow-tags`
-# Needs the repository secret NPM_TOKEN (npmjs.com → Access Tokens → Granular, publish rights on "specfort").
+# Uses npm Trusted Publishing (OIDC): no token. npmjs.com → specfort → Settings →
+# Trusted Publisher → GitHub Actions: owner saidMounaim, repo specfort, workflow publish.yml.
 
 on:
   push:
@@ -10,7 +11,7 @@ on:
 
 permissions:
   contents: read
-  id-token: write # npm provenance
+  id-token: write # npm trusted publishing (OIDC) + provenance
 
 concurrency:
   group: publish
@@ -20,12 +21,15 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
+
+      - name: npm with trusted publishing (11.5.1 or later)
+        run: npm install -g npm@latest
 
       - name: Tag matches package.json version
         run: |
@@ -42,6 +46,4 @@ jobs:
         run: node scripts/factory.mjs scan
 
       - name: Publish
-        run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public
