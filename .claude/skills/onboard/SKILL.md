@@ -53,7 +53,7 @@ Show the user what you'll change before changing it. Never read `.env` or key fi
    and signing files, `factory/board.md`, and the build
    folders of the toolchains in use; trim the template's lines for toolchains
    the project doesn't use. No tracked `.env`. `.env.example` has placeholders only.
-7. **Config** — confirm `parallel.maxConcurrent` (2–3 to start) and review
+7. **Config** — confirm `parallel.maxConcurrent` (2 to start; it is how many features may be open in worktrees at once) and review
    `hotFiles` (schema, migrations, lockfiles, root config of every root). If
    UI files or token files live somewhere detect can't guess, set
    `ui.globs` / `ui.tokenFiles`.

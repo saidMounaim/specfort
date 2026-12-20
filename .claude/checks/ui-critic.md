@@ -60,6 +60,6 @@ Where: <file:line or screenshot + area>
 Problem: <what's wrong and why it matters to the user>
 Fix: <specific change, naming the tokens/components to use>
 ...
-BEST THING: <one line, so the builder keeps it>
+BEST THING: <one line, so the next repair keeps it>
 FINGERPRINT: <node scripts/factory.mjs fingerprint>
 ```

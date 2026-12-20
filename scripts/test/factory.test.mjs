@@ -2,6 +2,7 @@
 import { test, describe, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -246,8 +247,7 @@ describe("guard-files", () => {
 
 describe("guard-agents", () => {
   const ev = (type) => ({ tool_name: "Agent", tool_input: type === undefined ? { prompt: "x" } : { subagent_type: type, prompt: "x" } });
-  test("allow builder", () => assert.equal(runHook("guard-agents.mjs", ev("builder")), "allow"));
-  for (const t of ["spec-critic", "threat-modeler", "general-purpose", "Explore", "fork", undefined])
+  for (const t of ["builder", "spec-critic", "threat-modeler", "general-purpose", "Explore", "fork", undefined])
     test(`block ${t ?? "default agent"}`, () => assert.equal(runHook("guard-agents.mjs", ev(t)), "block"));
 });
 
@@ -274,6 +274,9 @@ test("e2e: parallel scheduling, fences, receipts, gate, archive", () => {
   // fence hook inside the worktree
   assert.equal(runHook("guard-files.mjs", { tool_name: "Write", tool_input: { file_path: path.join(wt, "src/profile/x.ts") }, cwd: wt }), "block");
   assert.equal(runHook("guard-files.mjs", { tool_name: "Write", tool_input: { file_path: path.join(wt, "src/auth/login.ts") }, cwd: wt }), "allow");
+  // The main session stays on the main checkout and edits the worktree by absolute path: same fence.
+  assert.equal(runHook("guard-files.mjs", { tool_name: "Write", tool_input: { file_path: path.join(wt, "src/profile/x.ts") }, cwd: d }), "block");
+  assert.equal(runHook("guard-files.mjs", { tool_name: "Write", tool_input: { file_path: path.join(wt, "src/auth/login.ts") }, cwd: d }), "allow");
   write(wt, { "src/auth/login.ts": "export const login = () => 1\n" });
   const wspec = path.join(wt, "factory", "work", "1-auth", "spec.md");
   fs.writeFileSync(wspec, fs.readFileSync(wspec, "utf8").replace(/- \[ \] \*\*S/g, "- [x] **S"));
@@ -293,6 +296,7 @@ test("e2e: parallel scheduling, fences, receipts, gate, archive", () => {
   assert.equal(cli(["archive", "1"]).status, 0);
   sh(["git", "add", "-A"]); sh(["git", "commit", "-qm", "archive"]);
   assert.equal(cli(["worktree-remove", "1"]).status, 0);
+  assert.ok(!fs.existsSync(path.dirname(wt)), "empty worktrees folder is removed with the last worktree");
   const ready2 = JSON.parse(cli(["ready", "--json"]).stdout);
   assert.deepEqual(ready2.batch.map(b => b.name), ["2-profile"], "2 and 3 both hold package.json → serialized");
   // Specs committed on main: a second worktree must not claim the other items' folders.
@@ -307,4 +311,89 @@ test("e2e: parallel scheduling, fences, receipts, gate, archive", () => {
   assert.match(board, /3\s+Projects\s+building.*worktrees\/3-projects/);
   assert.match(fs.readFileSync(path.join(d, "factory", "build-plan.md"), "utf8"), /- \[x\] 1\. \*\*Auth/);
   fs.rmSync(path.dirname(wt), { recursive: true, force: true });
+});
+
+test("worktree: setup commands, ~ in worktreeRoot, empty folder removed with the last worktree", () => {
+  const d = tmp("setup"), home = tmp("home");
+  const env = { ...process.env, HOME: home, USERPROFILE: home };
+  const sh = (args) => execFileSync(args[0], args.slice(1), { cwd: d, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const cli = (args) => spawnSync("node", ["scripts/factory.mjs", ...args], { cwd: d, encoding: "utf8", env });
+  const json = (out) => JSON.parse(out.slice(0, out.indexOf("\n}\n") + 2));
+  sh(["git", "init", "-q", "-b", "main"]); sh(["git", "config", "user.email", "t@t"]); sh(["git", "config", "user.name", "t"]);
+  for (const p of ["factory", "scripts"]) fs.cpSync(path.join(REPO, p), path.join(d, p), { recursive: true });
+  const cfgPath = path.join(d, "factory", "config.json");
+  const cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
+  cfg.git.worktreeRoot = "~/wt/{repo}";
+  write(d, { "factory/config.json": JSON.stringify(cfg), "package.json": "{}", "package-lock.json": "{}", "api/composer.json": "{}", "api/composer.lock": "{}" });
+  sh(["git", "add", "-A"]); sh(["git", "commit", "-qm", "init"]);
+  for (const id of ["1", "2"]) { assert.equal(cli(["new", id]).status, 0); cli(["set", id, "approved"]); }
+  sh(["git", "add", "-A"]); sh(["git", "commit", "-qm", "specs"]);
+  const r = cli(["worktree", "1"]);
+  assert.equal(r.status, 0, r.stderr);
+  const out = json(r.stdout);
+  const parent = path.join(home, "wt", path.basename(d));
+  assert.equal(out.worktree, path.join(parent, out.item));
+  assert.deepEqual(out.setup, ["npm ci", "(cd api && composer install --no-interaction --prefer-dist)"]);
+  cfg.git.worktreeSetup = "none";
+  fs.writeFileSync(cfgPath, JSON.stringify(cfg));
+  const r2 = cli(["worktree", "2"]);
+  assert.equal(r2.status, 0, r2.stderr);
+  assert.deepEqual(json(r2.stdout).setup, []);
+  for (const wt of [out.worktree, json(r2.stdout).worktree]) execFileSync("git", ["commit", "-qam", "building"], { cwd: wt });
+  assert.equal(cli(["worktree-remove", "1"]).status, 0);
+  assert.ok(fs.existsSync(parent), "folder stays while another worktree is in it");
+  assert.equal(cli(["worktree-remove", "2"]).status, 0);
+  assert.ok(!fs.existsSync(parent), "empty worktrees folder is removed with the last worktree");
+});
+
+// ---------- installer (only in the Specfort source repo: bin/ is not installed into projects) ----------
+const INSTALLER = path.join(REPO, "bin", "factory.mjs");
+describe("installer", { skip: !fs.existsSync(INSTALLER) && "installer not present" }, () => {
+  const sha = (p) => createHash("sha256").update(fs.readFileSync(p)).digest("hex").slice(0, 16);
+  const project = () => {
+    const d = tmp("install");
+    execFileSync("git", ["init", "-q"], { cwd: d });
+    const r = spawnSync("node", [INSTALLER, "init"], { cwd: d, encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    return d;
+  };
+  const update = (d) => spawnSync("node", [INSTALLER, "update"], { cwd: d, encoding: "utf8" });
+  const plantOld = (d, rel, content, { edited = false } = {}) => {
+    write(d, { [rel]: content });
+    const mpath = path.join(d, "factory", ".factory-manifest.json");
+    const m = JSON.parse(fs.readFileSync(mpath, "utf8"));
+    m.files[rel] = edited ? "0000000000000000" : sha(path.join(d, rel));
+    fs.writeFileSync(mpath, JSON.stringify(m));
+  };
+
+  test("init installs no subagent and wires guard-agents", () => {
+    const d = project();
+    assert.ok(!fs.existsSync(path.join(d, ".claude", "agents")));
+    assert.ok(fs.existsSync(path.join(d, ".claude", "skills", "build", "SKILL.md")));
+    assert.match(fs.readFileSync(path.join(d, ".claude", "settings.json"), "utf8"), /guard-agents\.mjs/);
+  });
+  test("update removes the old builder agent, keeps one you edited", () => {
+    const a = project(), b = project();
+    plantOld(a, ".claude/agents/builder.md", "---\nname: builder\n---\n");
+    plantOld(b, ".claude/agents/builder.md", "---\nname: builder\n---\nmine\n", { edited: true });
+    assert.equal(update(a).status, 0);
+    assert.ok(!fs.existsSync(path.join(a, ".claude", "agents")), "file and empty folder removed");
+    assert.match(update(b).stdout, /keep\s+\.claude\/agents\/builder\.md/);
+    assert.ok(fs.existsSync(path.join(b, ".claude", "agents", "builder.md")));
+  });
+  const old = spawnSync("git", ["show", "d53ec90:AGENTS.md"], { cwd: REPO, encoding: "utf8" });
+  test("update migrates an untouched 1.3.0 AGENTS.md and keeps what you wrote", { skip: old.status !== 0 && "no git history" }, () => {
+    const d = project();
+    const mine = old.stdout.replace("| `.` | _not detected yet_ | _run /onboard_ |", "| `.` | Next.js | `pnpm verify` |");
+    fs.writeFileSync(path.join(d, "AGENTS.md"), mine);
+    const r = update(d);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /merge\s+AGENTS\.md/);
+    const now = fs.readFileSync(path.join(d, "AGENTS.md"), "utf8");
+    assert.doesNotMatch(now, /`builder`|Where things live|Parallel-work rules/);
+    assert.match(now, /## Worktree rules/);
+    assert.match(now, /\| `\.` \| Next\.js \| `pnpm verify` \|/, "your Stack and commands section is kept");
+    assert.equal(now.match(/^## /gm).length, 6);
+    assert.doesNotMatch(update(d).stdout, /AGENTS\.md/, "second update changes nothing");
+  });
 });

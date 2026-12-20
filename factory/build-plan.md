@@ -9,7 +9,7 @@ Format — the CLI parses this, keep the shape:
 ```
 
 - `needs:` lists features that must be **shipped** before this one starts.
-  Features with no unmet `needs` and no overlapping files can be built in parallel.
+  Features with no unmet `needs` and no overlapping files can be in flight together.
 - Never renumber shipped features; their archives refer to the IDs.
 - Split big items into lettered children: `3a`, `3b`.
 

@@ -22,6 +22,8 @@ node_modules/
 .svelte-kit/
 dist/
 build/
+!.claude/skills/build/
+!.agents/skills/build/
 coverage/
 # vendor/   (PHP; Go projects may commit vendor/)
 .venv/

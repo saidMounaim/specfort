@@ -2,7 +2,7 @@
 // PreToolUse(Read|Edit|Write|MultiEdit|NotebookEdit):
 //  - never touch secret files (.env, keys, credentials)
 //  - guardrail files (settings, hooks, CI security) need a human yes to change
-//  - inside a worktree, a builder may only edit paths its spec lists in `touches:`
+//  - inside a worktree, building an item may only edit paths its spec lists in `touches:`
 import path from "node:path";
 import { readEvent, block, ask, SECRET_FILE, findRoot, activeItem, globToRegex } from "./lib.mjs";
 

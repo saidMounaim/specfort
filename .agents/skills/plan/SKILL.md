@@ -20,8 +20,8 @@ user approves the text.
    - use the exact line format in the file header (`· needs:`),
    - slice features vertically (each one is a usable slice, not a layer),
    - keep each item small enough for one reviewable branch (split into `3a/3b`),
-   - make dependencies explicit and minimal, so independent features can run
-     in parallel (e.g. Profile and Projects both need Auth, not each other),
+   - make dependencies explicit and minimal, so independent features can start
+     together (e.g. Profile and Projects both need Auth, not each other),
    - put auth/roles first when any feature depends on identity.
 4. Show the drafts; write them after the user's yes. Then do "overview".
 
@@ -32,7 +32,7 @@ it) into `factory/context/project-overview.md`, under 20 KB: product summary,
 roles & permissions table, data model with sensitivity, stack, trust boundaries
 (where untrusted input enters, where auth is checked, what is secret), a
 dependency graph of the build plan (Mermaid `graph LR`), and which features can
-run in parallel in the first wave. Then run `node scripts/factory.mjs board`.
+start together in the first wave. Then run `node scripts/factory.mjs board`.
 
 If the requirements source describes features the build plan lacks, propose
 the missing lines (with `needs:`) and add them only after the user approves.

@@ -3,14 +3,14 @@
 **Every feature passes the gate.** Spec-first, security-first software factory for Claude Code & Codex.
 
 A spec-first, **security-first**, **stack-agnostic** workflow for Claude Code
-(and Codex) that builds **several features at once** — each in its own Git worktree, behind
-the same gates. Derived from [AI Blueprint](https://github.com/aiblueprinthq/ai-blueprint) (MIT).
+(and Codex) that runs **several features** — each in its own Git worktree, behind
+the same gates — **all in one session, with no subagents**. Derived from [AI Blueprint](https://github.com/aiblueprinthq/ai-blueprint) (MIT).
 
 ```
-/plan ─▶ /spec 3 4 7 ─▶ you approve ─▶ /run ─────────────────────────────▶ /ship
-          │                            │  feature 3 ▸ build ▸ verify ▸ secure ─┐
-          ├ interview (≤4 questions)   │  feature 4 ▸ build ▸ verify ▸ secure ─┼▶ merge queue
-          ├ critique (same session)    │  feature 7 ▸ build ▸ verify ▸ secure ▸ review ─┘  (asks per merge)
+/plan ─▶ /spec 3 4 7 ─▶ you approve ─▶ /run (one feature per session) ─▶ /ship
+          │                            │  1. feature 3 ▸ build ▸ verify ▸ secure ─┐
+          ├ interview (≤4 questions)   │  2. feature 4 ▸ build ▸ verify ▸ secure ─┼▶ merge queue
+          ├ critique (same session)    │  3. feature 7 ▸ build ▸ verify ▸ secure ▸ review ─┘  (asks per merge)
           └ threat model (risky)       └ one worktree + branch each, file fences, no overlaps
 ```
 
@@ -19,11 +19,11 @@ the same gates. Derived from [AI Blueprint](https://github.com/aiblueprinthq/ai-
 | | AI Blueprint | Specfort |
 |---|---|---|
 | Work in flight | one `current-feature.md` per checkout | a folder per item in `factory/work/`, many at once |
-| Parallelism | manual clones/worktrees | `/run` schedules by `needs:` + `touches:` fences, creates worktrees, runs one builder agent per feature in parallel, `/ship` merge queue |
+| Parallelism | manual clones/worktrees | `/run` schedules by `needs:` + `touches:` fences, creates worktrees, builds and checks each feature in the main session (no subagents), `/ship` merge queue |
 | Spec | goal, steps, done-when | + EARS acceptance criteria, state table, risk triage, auth matrix, abuse cases, file fence, 10-point rubric, always-on critic |
 | Security | optional audit lens | mandatory `/secure` gate, STRIDE threat model for medium/high risk, independent review for high risk, secret scan, dependency audit |
 | UI/UX | — | `/design system` (direction, tokens, components), `ui.md` per feature (flow, wireframes, every state, final copy), anti-slop rules, a UI critique with screenshots, 12-point design score as a ship gate |
-| Guardrails | written rules | hooks that **enforce** them: no `.env`/key reads, no force-push, ask before push/merge/deploy/new deps, builders can't edit outside their fence, secret scan on every write |
+| Guardrails | written rules | hooks that **enforce** them: no `.env`/key reads, no force-push, ask before push/merge/deploy/new deps, no edits outside an item's fence, no subagents, secret scan on every write |
 
 ## Works with whatever you installed
 
@@ -35,7 +35,7 @@ Specfort ships **no framework presets**. Scaffold with anything — `create-next
   `composer.json`, `Gemfile`, `go.mod`, `Cargo.toml`, `pubspec.yaml`,
   `pom.xml`/Gradle, `*.csproj`, `mix.exs`, `Package.swift`, `deno.json`), monorepos included.
 - **Package manager** — from the lockfile that is actually there.
-- **Dependencies** — the names you installed, listed per root, so every agent
+- **Dependencies** — the names you installed, listed per root, so the agent
   knows your real framework and libraries.
 - **Commands** — from your own scripts first (package.json / composer / deno
   scripts, `Makefile`, `justfile`, `Taskfile.yml`). A tool gets a default command
@@ -76,7 +76,7 @@ own files:
   `factory/AGENTS.factory.md`, which your file points to.
 - **Existing `.claude/settings.json`** → permissions and hooks are merged, nothing removed.
 - **`.gitignore`** → only missing lines are appended.
-- **`update`** refreshes skills, the builder agent, checks, hooks, CLI and templates, but
+- **`update`** refreshes skills, checks, hooks, CLI and templates, but
   never touches your plans, specs, standards, design system or config values
   (new config keys are added). A factory file you edited is skipped unless you pass `--force`.
 
@@ -94,25 +94,41 @@ existing codebase. Then in Claude Code: `/onboard` → `/plan` → `/design syst
 | `/design system` · `/design <ids>` · `/design review <id>` | Design system once; UX spec per feature; UI critique of the built screens |
 | `/plan` · `/plan overview` | Interview → project plan + dependency-aware build plan → overview |
 | `/spec 3 4 7` · `/spec next 3` | Write several specs in one session, critique + threat model, ask for approval |
-| `/run` · `/run --resume` | Build all unblocked approved items in parallel worktrees through every gate |
+| `/run` · `/run <id>` · `/run --all` · `/run --resume` | Build the next unblocked approved item in its own worktree through every gate, then stop (`--all`: the whole batch) |
 | `/build` `/verify` `/secure` `/review` `<id>` | Run one stage for one item |
 | `/ship` | Merge queue: gate → rebase → re-verify → ask → squash-merge → archive |
 | `/fix` | Bug / small change / vuln patch as a fenced item with the same gates |
 | `/secure project` | Whole-codebase security baseline |
 | `/status` · `/explore` · `/debug` | Read-only helpers |
 
-CLI (no dependencies, Node ≥ 18): `node scripts/factory.mjs detect | ci | board | ready | new | worktree | set | gate | scan | ui-lint | fingerprint | archive | sync`.
+CLI (no dependencies, Node ≥ 18): `node scripts/factory.mjs detect | ci | board | ready | new | worktree | worktree-remove | set | gate | scan | ui-lint | fingerprint | archive | sync`.
 Self-tests: `node --test scripts/test/factory.test.mjs`.
 
-## How parallel work stays safe
+## How several features stay safe
 
 - **Dependencies** — `· needs: 1, 3` in the build plan; nothing starts before its needs ship.
 - **Fences** — each spec lists the files it may touch. `ready` never runs two items
-  whose fences overlap; a hook blocks a builder from editing outside its fence.
+  whose fences overlap; a hook blocks edits outside the item's fence.
 - **Hot files** (lockfiles, schema, migrations, root config) are held by one item at a time.
 - **Fingerprinted receipts** — every gate records a hash of the branch's code;
   any later change makes the receipt stale, and `gate` refuses to ship.
 - **Merge queue** — `/ship` lands one item, rebases the rest, re-proves them.
+
+## One session, no subagents
+
+Everything runs in the session you're typing in: building, every check, every
+repair. A hook blocks subagents, so nothing works in the background where you
+can't follow it.
+
+- **One feature per session.** `/run` takes the next feature to `ready` and
+  stops. `/ship` it, `/clear`, then `/run` again: a fresh context per feature is
+  cheaper and more accurate. `/run --all` does the whole batch in one go.
+- **Parallel when you want it.** Open a second terminal and run `/run <id>`
+  with another feature. Each session works in its own worktree.
+- **Worktrees** go next to the project (`../<repo>.worktrees/<item>`), or
+  wherever `git.worktreeRoot` says (`~/.specfort-worktrees/{repo}` works).
+  A new worktree gets its dependencies installed first (`git.worktreeSetup`).
+  `/ship` removes it, and the folder goes with the last one.
 
 ## Security model
 
@@ -126,7 +142,7 @@ Self-tests: `node --test scripts/test/factory.test.mjs`.
 7. **Ship**: P0/P1 block; only you can accept one, in chat, on the record.
 
 Guard hooks live in `.claude/hooks/` and are wired in `.claude/settings.json`.
-They are a safety net, not a sandbox — keep running agents with normal permission prompts.
+They are a safety net, not a sandbox — keep normal permission prompts on.
 
 ## Layout
 
@@ -140,8 +156,7 @@ factory/
   history/                 # shipped items
 .claude/
   settings.json            # permissions + hooks
-  hooks/                   # guard-bash, guard-files, guard-agents (builder only), scan-write
-  agents/                  # builder (the only subagent: one per feature, in parallel)
+  hooks/                   # guard-bash, guard-files, guard-agents (blocks every subagent), scan-write
   checks/                  # spec-critic, threat-modeler, verifier, ui-critic, security-auditor, reviewer (main session)
   skills/                  # onboard plan design spec run build verify secure review ship fix status explore debug
 scripts/factory.mjs        # detect, ci, board, scheduler, worktrees, gate, secret scan, ui-lint

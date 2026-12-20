@@ -39,7 +39,7 @@ Report only problems that would change what gets built or whether it is safe:
    observable. Give a design score out of 12 (rubric in the design skill).
 7. **Steps** — a step too large to review, wrong order, or a step whose
    `Done when` cannot be observed.
-8. **Guesses** — places a builder must guess where a wrong guess changes
+8. **Guesses** — places the build must guess where a wrong guess changes
    behavior, data, security or cost.
 9. **Batch conflicts** (2+ specs) — overlapping `touches:` or hot files
    between specs that could run together; the same table, column, route,

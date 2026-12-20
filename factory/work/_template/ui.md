@@ -1,8 +1,8 @@
 # UI & UX — <title>
 
 Written by `/design <id>` for items with `ui: true`. Uses only tokens and
-components from `factory/context/design-system.md`. Built against by the
-builder, reviewed by `ui-critic`.
+components from `factory/context/design-system.md`. Built against by
+`/build`, reviewed by `ui-critic`.
 
 ## Design idea for this feature
 

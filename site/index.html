@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Specfort — every feature passes the gate</title>
-<meta name="claude:search" content="Landing page for Specfort, an open-source spec-first and security-first software factory for Claude Code and Codex. It explains how features are planned, specced, built in parallel worktrees and shipped through security and UI gates, with real terminal output, a seven-gate pipeline and install steps. A dark developer-tool homepage with a lime accent and a light theme toggle.">
+<meta name="claude:search" content="Landing page for Specfort, an open-source spec-first and security-first software factory for Claude Code and Codex. It explains how features are planned, specced, built in isolated worktrees and shipped through security and UI gates, with real terminal output, a seven-gate pipeline and install steps. A dark developer-tool homepage with a lime accent and a light theme toggle.">
 <meta name="description" content="Specfort is a spec-first, security-first software factory for Claude Code and Codex. Build several features at once in isolated worktrees; nothing ships until it is verified, secure and well designed.">
 <meta property="og:title" content="Specfort — every feature passes the gate">
 <meta property="og:description" content="Spec-first, security-first software factory for Claude Code & Codex. Any stack.">
@@ -147,7 +147,7 @@
     </a>
     <nav class="nav" aria-label="Main">
       <a href="#how">How it works</a>
-      <a href="#parallel">Parallel</a>
+      <a href="#parallel">Worktrees</a>
       <a href="#security">Security</a>
       <a href="#stacks">Stacks</a>
       <a class="keep" href="/docs">Docs</a>
@@ -224,7 +224,7 @@
     <div class="steps">
       <div class="step card"><code class="big">/plan</code><h3>Plan the product</h3><p class="muted">A short interview turns into a project plan and a numbered feature list with dependencies.</p><p class="you"><span>Your call</span>Approve the feature list.</p></div>
       <div class="step card"><code class="big">/spec 2 3</code><h3>Write the specs</h3><p class="muted">Several specs at once, each with acceptance criteria, security requirements, abuse cases, a UX spec and the files it may touch.</p><p class="you"><span>Your call</span>Answer open questions and approve.</p></div>
-      <div class="step card"><code class="big">/run</code><h3>Build in parallel</h3><p class="muted">Every unblocked feature gets a worktree and its own builder agent. Your session verifies, reviews the UI, audits security and sends back what it finds.</p><p class="you"><span>Your call</span>Nothing. Come back later.</p></div>
+      <div class="step card"><code class="big">/run</code><h3>Build, then prove</h3><p class="muted">The next unblocked feature gets its own worktree. Your session builds it, verifies it, reviews the UI, audits security and repairs what it finds. No subagents. Want two at once? Run <code>/run 3</code> in a second terminal.</p><p class="you"><span>Your call</span>Nothing. Come back later.</p></div>
       <div class="step card"><code class="big">/ship</code><h3>Land, one by one</h3><p class="muted">Gate check, rebase on main, re-run the proof, then merge, archive and clean up.</p><p class="you"><span>Your call</span>Say yes to each merge.</p></div>
     </div>
   </div>
@@ -233,19 +233,19 @@
 <section id="parallel" class="band" aria-labelledby="par-h">
   <div class="wrap">
     <div class="head">
-      <p class="eyebrow">Parallel work</p>
+      <p class="eyebrow">Many features, no collisions</p>
       <h2 id="par-h">Several features at once. Zero collisions.</h2>
-      <p class="lead muted">Parallel AI work usually ends in merge conflicts. Specfort prevents them at four levels, before any code is written.</p>
+      <p class="lead muted">Several features in flight usually end in merge conflicts. Specfort prevents them at four levels, before any code is written.</p>
     </div>
     <div class="grid2">
       <div class="mech">
         <div><i>01</i><p><strong>Dependencies.</strong> <code>· needs: 1</code> in the build plan means a feature can't start before feature 1 has shipped.</p></div>
-        <div><i>02</i><p><strong>File fences.</strong> Each spec lists the files it may touch. Features with overlapping fences never run together, and a hook stops a builder from crossing its fence.</p></div>
+        <div><i>02</i><p><strong>File fences.</strong> Each spec lists the files it may touch. Features with overlapping fences never run together, and a hook blocks any edit across a fence.</p></div>
         <div><i>03</i><p><strong>Hot files.</strong> Lockfiles, schema, migrations and root config are held by one feature at a time.</p></div>
         <div><i>04</i><p><strong>Merge queue.</strong> <code>/ship</code> lands one feature, rebases the next onto the new main, and re-runs its checks. Conflicts block; they're never auto-resolved by deleting code.</p></div>
       </div>
       <div class="stack-col">
-        <div class="term"><div class="bar"><i></i><i></i><i></i><span>node scripts/factory.mjs ready</span></div><pre><span class="c">Active: none · free slots: 3</span>
+        <div class="term"><div class="bar"><i></i><i></i><i></i><span>node scripts/factory.mjs ready</span></div><pre><span class="c">Active: none · free slots: 2</span>
 
 Start now (parallel-safe):
   <span class="g">✓ 2-profile</span>  [low]  feature/profile
@@ -437,7 +437,7 @@ merge     .gitignore
     test      pnpm test   <span class="c">(package.json scripts)</span>
     verify    pnpm typecheck && pnpm lint && pnpm test && pnpm build   <span class="c">(chained)</span>
     audit     pnpm audit --prod --audit-level high`],
-    ["ready", "node scripts/factory.mjs ready", `<span class="c">Active: none · free slots: 3</span>
+    ["ready", "node scripts/factory.mjs ready", `<span class="c">Active: none · free slots: 2</span>
 
 Start now (parallel-safe):
   <span class="g">✓ 1-auth</span>  [high]  feature/auth

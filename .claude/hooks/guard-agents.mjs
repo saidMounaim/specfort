@@ -1,11 +1,10 @@
 #!/usr/bin/env node
-// PreToolUse(Agent|Task): the only subagent Specfort allows is `builder`.
-// Every check (spec critique, threat model, verify, UI, security, review) and
-// every other command runs in the main session: each extra agent re-reads the
-// whole project and burns tokens.
+// PreToolUse(Agent|Task): Specfort runs everything in the main session.
+// Building, every check (spec critique, threat model, verify, UI, security,
+// review) and every other command happen here: a subagent re-reads the whole
+// project, burns tokens, and runs in the background where the user can't follow it.
 import { readEvent, block } from "./lib.mjs";
 
 const ev = await readEvent();
-const type = String(ev?.tool_input?.subagent_type ?? "").trim();
-if (type === "builder") process.exit(0);
-block(`subagent "${type || "general-purpose"}" is not allowed. Only /run and /build may launch the \`builder\` agent. Do this work yourself in the main session, following the checklist in .claude/checks/ if it is a check.`);
+const type = String(ev?.tool_input?.subagent_type ?? "").trim() || "general-purpose";
+block(`subagent "${type}" is not allowed: Specfort does all work in the main session. Do it yourself here — build with .claude/skills/build/SKILL.md, and run checks by following .claude/checks/.`);

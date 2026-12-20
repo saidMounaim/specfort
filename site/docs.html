@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Specfort docs</title>
-<meta name="claude:search" content="Documentation for Specfort, a spec-first and security-first software factory for Claude Code and Codex. Covers install, a 10-minute quickstart, core concepts, every slash command and CLI command, configuration, the spec format, the security model, the UI gate, stack detection, parallel work and troubleshooting. A searchable docs page with a sidebar and copyable code blocks.">
+<meta name="claude:search" content="Documentation for Specfort, a spec-first and security-first software factory for Claude Code and Codex. Covers install, a 10-minute quickstart, core concepts, every slash command and CLI command, configuration, the spec format, the security model, the UI gate, stack detection, worktrees and troubleshooting. A searchable docs page with a sidebar and copyable code blocks.">
 <meta name="description" content="Specfort documentation: install, quickstart, concepts, commands, configuration, security model, UI gate, stack detection and troubleshooting.">
 <meta name="theme-color" content="#0b0d0c">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark")}catch{document.documentElement.dataset.theme="dark"}</script>
@@ -97,11 +97,11 @@
   <p class="lead muted">Specfort is a workflow you install into a project so Claude Code (and Codex) build software the way a careful senior team would: spec first, security built in, several features at once, and nothing merged without your yes.</p>
   <h3>In one picture</h3>
   <div class="flow"><span>/plan</span><b>→</b><span>/spec</span><b>→</b><span>you approve</span><b>→</b><span>/run</span><b>→</b><span>/ship</span></div>
-  <p>You make four kinds of decisions: <strong>the plan</strong>, <strong>the specs</strong>, <strong>the design direction</strong> and <strong>each merge</strong>. Specfort does the rest. Builder agents build features in parallel, one per feature. Every check runs in your main session from a written checklist: spec critique, threat model, verify, UI critique, security audit and code review. So no tokens are spent on extra agents re-reading your project.</p>
+  <p>You make four kinds of decisions: <strong>the plan</strong>, <strong>the specs</strong>, <strong>the design direction</strong> and <strong>each merge</strong>. Specfort does the rest. Everything runs in your main session, with no subagents: building, then every check from a written checklist (spec critique, threat model, verify, UI critique, security audit and code review). You can follow every step, and no tokens are spent on extra agents re-reading your project.</p>
   <h3>What you get</h3>
   <ul>
     <li><strong>Great specs</strong>: testable acceptance criteria, every UI state, an authorization matrix, abuse cases and the exact files a feature may touch.</li>
-    <li><strong>Parallel features</strong>: each in its own Git worktree and branch, scheduled so they never collide.</li>
+    <li><strong>Isolated features</strong>: each in its own Git worktree and branch, scheduled so they never collide.</li>
     <li><strong>Security gates</strong>: risk triage, threat models, an adversarial auditor, secret scanning, dependency audits and guard hooks.</li>
     <li><strong>A UI gate</strong>: a design system, a UX spec per screen, a lint for AI-slop patterns and a UI critique.</li>
     <li><strong>Any stack</strong>: no presets — it reads what you installed (Node, Deno, Python, PHP, Ruby, Go, Flutter, Rust, JVM, .NET, Elixir, Swift), and anything else through a Makefile or justfile.</li>
@@ -148,7 +148,7 @@ git init &amp;&amp; git add -A &amp;&amp; git commit -m "init"   # skip if it's 
   <pre><code>- [ ] 1. **Auth** - Sign up, sign in, sign out · needs: none
 - [ ] 2. **Profile** - Edit your own profile · needs: 1
 - [ ] 3. **Projects** - Create and list projects · needs: 1</code></pre>
-  <p><code>needs:</code> is the key to parallel work: 2 and 3 both depend only on 1, so once Auth ships they can be built at the same time.</p>
+  <p><code>needs:</code> is the key to parallel work: 2 and 3 both depend only on 1, so once Auth ships they can both be in flight at the same time.</p>
   <h3>Step 3 — Design system (if your app has a UI)</h3>
   <pre><code>/design system</code></pre>
   <p>Pick one of two directions. Claude writes your design tokens and <code>factory/context/design-system.md</code>.</p>
@@ -157,10 +157,10 @@ git init &amp;&amp; git add -A &amp;&amp; git commit -m "init"   # skip if it's 
   <p>Read the spec in <code>factory/work/1-auth/spec.md</code>, answer any open questions, then approve it when Claude asks.</p>
   <h3>Step 5 — Build</h3>
   <pre><code>/run</code></pre>
-  <p>Auth gets its own worktree and goes through build, verify, UI review and security audit. You get a summary table and a "try it" line.</p>
+  <p>Auth gets its own worktree (dependencies installed) and goes through build, verify, UI review and security audit, all in your session. You get a summary and a "try it" line, and <code>/run</code> stops there.</p>
   <h3>Step 6 — Ship</h3>
   <pre><code>/ship</code></pre>
-  <p>Claude re-checks the gate and asks <em>"Merge Auth into main?"</em> Say yes. Now run <code>/spec 2 3</code> → approve → <code>/run</code>, and watch two features build in parallel.</p>
+  <p>Claude re-checks the gate and asks <em>"Merge Auth into main?"</em> Say yes. Now <code>/clear</code>, run <code>/spec 2 3</code> → approve, then <code>/run 2</code>. Want both at once? Open a second terminal and run <code>/run 3</code> there.</p>
   <div class="callout lime"><strong>Tip:</strong> at any time, <code>/status</code> tells you where things stand and the single best next command.</div>
   <div class="next"><a href="#concepts">Core concepts →</a></div>
 </section>
@@ -173,9 +173,9 @@ git init &amp;&amp; git add -A &amp;&amp; git commit -m "init"   # skip if it's 
   <div class="flow"><span>draft</span><b>→</b><span>approved</span><b>→</b><span>building</span><b>→</b><span>verifying</span><b>→</b><span>securing</span><b>→</b><span>reviewing</span><b>→</b><span>ready</span><b>→</b><span>shipped</span></div>
   <p>Any item can also be <code>blocked</code>, with the reason written in its spec. Only you move an item from draft to approved.</p>
   <h3>Fence</h3>
-  <p>The <code>touches:</code> list in a spec: every file or folder the feature may create or edit. Fences decide what can run in parallel, and in Claude Code a hook blocks edits outside the fence.</p>
+  <p>The <code>touches:</code> list in a spec: every file or folder the feature may create or edit. Fences decide which features can be in flight together, and in Claude Code a hook blocks edits outside the fence.</p>
   <h3>Worktree</h3>
-  <p>A second checkout of your repo in a sibling folder (<code>../my-app.worktrees/2-profile</code>) on its own branch (<code>feature/profile</code>). Each feature is built in its own worktree, so parallel features never write to the same folder.</p>
+  <p>A second checkout of your repo in a sibling folder (<code>../my-app.worktrees/2-profile</code>) on its own branch (<code>feature/profile</code>). Each feature is built in its own worktree, so features in flight never write to the same folder.</p>
   <h3>Gate and receipts</h3>
   <p>Each check (verify, ui, secure, review) writes a <strong>receipt</strong> in <code>review.md</code> with a <strong>fingerprint</strong>, a hash of the feature's code. If the code changes later, the receipt goes stale. <code>gate</code> only passes when every required receipt is current, every build step is done, no question is open and no blocking finding remains.</p>
   <h3>Findings and severity</h3>
@@ -199,8 +199,9 @@ git init &amp;&amp; git add -A &amp;&amp; git commit -m "init"   # skip if it's 
   <p>After onboarding, almost every day looks like this:</p>
   <pre><code>/spec next 3      # write the next 3 unblocked specs
                   # read them, answer questions, approve
-/run              # build all approved, non-overlapping features in parallel
-/ship             # merge the finished ones, one by one</code></pre>
+/run              # build the next feature, then stop
+/ship             # merge it
+/clear            # fresh context, then /run for the next one</code></pre>
   <h3>Writing specs well</h3>
   <ul>
     <li>Put your PRD path on the <code>Requirements source</code> line of <code>project-plan.md</code>. Specs copy matching lines word for word.</li>
@@ -208,15 +209,16 @@ git init &amp;&amp; git add -A &amp;&amp; git commit -m "init"   # skip if it's 
     <li>A spec needs a critic score of 8/10 or more before it reaches you. UI specs also need a design score of 10/12.</li>
   </ul>
   <h3>While <code>/run</code> works</h3>
-  <p>Each feature moves on its own. If a check finds a P0/P1, the feature goes back to the builder, up to <code>run.maxRepairAttempts</code> times (default 2), and is then marked blocked with a summary. One feature failing never stops another.</p>
+  <p>Everything happens in your session: build, verify, UI review, security audit, review. If a check finds a P0/P1, the session repairs it, up to <code>run.maxRepairAttempts</code> times (default 2), and the feature is then marked blocked with a summary. <code>/run</code> stops after one feature so you can <code>/clear</code>: a fresh session per feature is cheaper and more accurate. <code>/run --all</code> goes through the whole batch in one session instead.</p>
+  <p>For parallel work, open a second terminal and run <code>/run &lt;id&gt;</code> there with another feature. Each session works in its own worktree; fences keep them apart.</p>
   <h3>Bugs and small changes</h3>
   <pre><code>/fix the invoice total ignores discounts</code></pre>
-  <p>Creates a small fenced work item (<code>fix-&lt;slug&gt;</code>) with the reproduction as its first acceptance criterion and the regression test as its first step. It goes through the same gates and can run in parallel with features.</p>
-  <div class="next"><a href="#parallel">Parallel work →</a></div>
+  <p>Creates a small fenced work item (<code>fix-&lt;slug&gt;</code>) with the reproduction as its first acceptance criterion and the regression test as its first step. It goes through the same gates and can be in flight alongside features.</p>
+  <div class="next"><a href="#parallel">Several features and conflicts →</a></div>
 </section>
 
-<section id="parallel" data-group="Guides" data-title="Parallel work and conflicts">
-  <h2>Parallel work and conflicts</h2>
+<section id="parallel" data-group="Guides" data-title="Several features and conflicts">
+  <h2>Several features and conflicts</h2>
   <p>Specfort prevents conflicts at four levels:</p>
   <ol>
     <li><strong>Dependencies</strong>: <code>needs:</code> in the build plan. A feature never starts before what it needs has shipped.</li>
@@ -225,15 +227,15 @@ git init &amp;&amp; git add -A &amp;&amp; git commit -m "init"   # skip if it's 
     <li><strong>Merge queue</strong>: <code>/ship</code> lands one feature, then rebases the next onto the new main and re-runs its checks before asking you.</li>
   </ol>
   <pre><code>node scripts/factory.mjs ready
-Active: none · free slots: 3
+Active: none · free slots: 2
 
 Start now (parallel-safe):
   ✓ 2-profile  [low]  feature/profile
   ✓ 3-projects  [low]  feature/projects</code></pre>
   <h3>What if one feature finishes first?</h3>
   <p>Run <code>/ship</code>: only items in <code>ready</code> status are landed. The other keeps building on the old main. When it finishes, <code>/ship</code> rebases it, re-proves it and asks you. If the rebase conflicts, Claude aborts it and marks the feature blocked with the conflicting files. It never resolves a conflict by deleting another feature's code.</p>
-  <h3>What if a builder needs a file outside its fence?</h3>
-  <p>It stops and reports <code>FENCE: &lt;path&gt;</code>. If no other active feature holds that path, the orchestrator adds it to the fence and resumes. Otherwise the feature is blocked until the other one ships.</p>
+  <h3>What if a feature needs a file outside its fence?</h3>
+  <p>The hook blocks the edit and the session stops on it. If no other active feature holds that path, it adds the path to the fence and continues. Otherwise the feature is blocked until the other one ships.</p>
   <div class="callout"><strong>Limits:</strong> a fence is only as good as the spec, and git can't see logical conflicts (two features changing a shared type in compatible ways). Re-running Verify after each rebase catches those if your tests cover them.</div>
   <div class="next"><a href="#claude-codex">Claude + Codex →</a></div>
 </section>
@@ -283,8 +285,8 @@ node scripts/factory.mjs worktree 3</code></pre>
       <tr><td><code>/design system</code></td><td>Design direction (two to choose from), tokens in code, component inventory.</td><td>Yes</td></tr>
       <tr><td><code>/design &lt;ids&gt;</code></td><td>UX spec (<code>ui.md</code>) per feature: flow, wireframes, every state, final copy, UI criteria.</td><td>Yes</td></tr>
       <tr><td><code>/design review &lt;id&gt;</code></td><td>Runs the UI critic on a built feature.</td><td>Receipts only</td></tr>
-      <tr><td><code>/spec &lt;ids&gt;</code></td><td>Writes several specs in parallel. Also <code>/spec next 3</code> and <code>--quick</code>.</td><td>Yes</td></tr>
-      <tr><td><code>/run</code></td><td>Builds every startable approved feature in parallel through all gates. <code>--resume</code>, <code>--max N</code>, or ids to limit it.</td><td>Yes, in worktrees</td></tr>
+      <tr><td><code>/spec &lt;ids&gt;</code></td><td>Writes several specs in one session. Also <code>/spec next 3</code> and <code>--quick</code>.</td><td>Yes</td></tr>
+      <tr><td><code>/run</code></td><td>Builds the next startable approved feature through all gates in this session, then stops. <code>--all</code> for the whole batch, <code>--resume</code>, <code>--max N</code>, or ids to pick.</td><td>Yes, in worktrees</td></tr>
       <tr><td><code>/build &lt;id&gt;</code></td><td>Builds or repairs one feature in its worktree.</td><td>Yes</td></tr>
       <tr><td><code>/verify &lt;id&gt;</code></td><td>Proves one feature against its spec: every criterion needs evidence.</td><td>Receipts only</td></tr>
       <tr><td><code>/secure &lt;id&gt;</code></td><td>Adversarial security review of one branch. <code>/secure project</code> audits the whole repo.</td><td>Receipts only</td></tr>
@@ -306,7 +308,7 @@ node scripts/factory.mjs worktree 3</code></pre>
     <thead><tr><th>Command</th><th>What it does</th></tr></thead>
     <tbody>
       <tr><td><code>npx specfort init</code></td><td>Install into the current project. Safe to run twice.</td></tr>
-      <tr><td><code>npx specfort update</code></td><td>Refresh skills, the builder agent, checks, hooks, CLI and templates. Never touches your plans, specs, standards, design system or config values. Skips factory files you edited unless you pass <code>--force</code>.</td></tr>
+      <tr><td><code>npx specfort update</code></td><td>Refresh skills, checks, hooks, CLI and templates. Never touches your plans, specs, standards, design system or config values. Skips factory files you edited unless you pass <code>--force</code>.</td></tr>
       <tr><td><code>npx specfort doctor</code></td><td>Check Node, Git, install, hooks, stack and self-tests.</td></tr>
       <tr><td><code>--dry-run</code></td><td>Show what would change.</td></tr>
     </tbody>
@@ -320,8 +322,8 @@ node scripts/factory.mjs worktree 3</code></pre>
       <tr><td><code>board</code></td><td>Print and write <code>factory/board.md</code>: every item, status, risk, steps and worktree.</td></tr>
       <tr><td><code>new &lt;id&gt;</code></td><td>Create a work item folder from the template.</td></tr>
       <tr><td><code>ready [--json]</code></td><td>Which approved items can start now, as a parallel-safe batch, and why the others wait.</td></tr>
-      <tr><td><code>worktree &lt;item&gt;</code></td><td>Create the item's branch and worktree, move its folder in, set status building. Never copies <code>.env</code>.</td></tr>
-      <tr><td><code>worktree-remove &lt;item&gt;</code></td><td>Remove a clean worktree. Never forces.</td></tr>
+      <tr><td><code>worktree &lt;item&gt;</code></td><td>Create the item's branch and worktree, move its folder in, set status building, and list the setup commands to run in it (<code>git.worktreeSetup</code>). Never copies <code>.env</code>.</td></tr>
+      <tr><td><code>worktree-remove &lt;item&gt;</code></td><td>Remove a clean worktree, and its parent folder once empty. Never forces.</td></tr>
       <tr><td><code>set &lt;item&gt; &lt;status&gt;</code></td><td>Change an item's status.</td></tr>
       <tr><td><code>fingerprint</code></td><td>Hash of the code this branch changes (workflow paperwork excluded).</td></tr>
       <tr><td><code>gate &lt;item&gt;</code></td><td>Ship check: steps, questions, findings, threat model, ui.md, current receipts.</td></tr>
@@ -344,9 +346,10 @@ node scripts/factory.mjs worktree 3</code></pre>
     <tbody>
       <tr><td><code>git.defaultBranch</code></td><td><code>main</code></td><td>Branch features start from and merge into.</td></tr>
       <tr><td><code>git.featureBranchPrefix</code></td><td><code>feature/</code></td><td>Branch prefix for features (<code>fixBranchPrefix</code>: <code>fix/</code>).</td></tr>
-      <tr><td><code>git.worktreeRoot</code></td><td><code>../{repo}.worktrees</code></td><td>Where worktrees are created.</td></tr>
+      <tr><td><code>git.worktreeRoot</code></td><td><code>../{repo}.worktrees</code></td><td>Where worktrees are created, next to the project by default. <code>~</code> is your home folder, e.g. <code>~/.specfort-worktrees/{repo}</code>. The folder is removed when its last worktree is.</td></tr>
+      <tr><td><code>git.worktreeSetup</code></td><td><code>install</code></td><td>What prepares a new worktree before building: <code>install</code> runs each root's locked install (<code>npm ci</code>, <code>composer install</code>…), <code>none</code> skips it, any other text is run as a command.</td></tr>
       <tr><td><code>git.landing</code></td><td><code>local-merge</code></td><td>Or <code>pull-request</code>: push and open a PR (each step asks you).</td></tr>
-      <tr><td><code>parallel.maxConcurrent</code></td><td><code>3</code></td><td>Features in flight at once.</td></tr>
+      <tr><td><code>parallel.maxConcurrent</code></td><td><code>2</code></td><td>Features in flight at once (open worktrees, and the size of one <code>/run</code> batch).</td></tr>
       <tr><td><code>parallel.maxSpecsPerBatch</code></td><td><code>5</code></td><td>Specs written in one <code>/spec</code>.</td></tr>
       <tr><td><code>hotFiles</code></td><td>detected</td><td>Files only one active feature may hold. Filled by <code>detect --apply</code>.</td></tr>
       <tr><td><code>security.asvsLevel</code></td><td><code>2</code></td><td>OWASP ASVS target level.</td></tr>
@@ -355,7 +358,7 @@ node scripts/factory.mjs worktree 3</code></pre>
       <tr><td><code>security.sastCommand</code></td><td><code>null</code></td><td>Static analysis; <code>detect --apply</code> sets semgrep if it is installed.</td></tr>
       <tr><td><code>commands</code></td><td><code>{}</code></td><td>Per-root overrides, e.g. <code>{".": {"verify": "make ci"}}</code>. Wins over detection; <code>null</code> removes a command.</td></tr>
       <tr><td><code>ui.globs</code> / <code>ui.tokenFiles</code></td><td><code>[]</code></td><td>Override the UI files <code>ui-lint</code> checks and the token files where raw values are allowed.</td></tr>
-      <tr><td><code>run.maxRepairAttempts</code></td><td><code>2</code></td><td>Builder repair passes before an item is blocked.</td></tr>
+      <tr><td><code>run.maxRepairAttempts</code></td><td><code>2</code></td><td>Repair passes before an item is blocked.</td></tr>
     </tbody>
   </table>
   <div class="next"><a href="#spec-format">Spec format →</a></div>
@@ -451,7 +454,7 @@ branch: "feature/projects"
   <h2>Updating</h2>
   <pre><code>npx specfort update --dry-run   # see what would change
 npx specfort update</code></pre>
-  <p>Updated: skills, the builder agent, checks, hooks, the CLI, self-tests and templates. Never touched: your plans, specs, decisions, standards, design system, workflows and config values (new config keys are added). If you edited a factory file, it's skipped and listed; pass <code>--force</code> to replace it.</p>
+  <p>Updated: skills, checks, hooks, the CLI, self-tests and templates. Never touched: your plans, specs, decisions, standards, design system, workflows and config values (new config keys are added). If you edited a factory file, it's skipped and listed; pass <code>--force</code> to replace it.</p>
   <div class="next"><a href="#faq">Troubleshooting →</a></div>
 </section>
 
@@ -470,7 +473,7 @@ npx specfort update</code></pre>
   <h3>Is it too heavy for a small change?</h3>
   <p>Use <code>/fix</code> for small work. For a one-line typo, just edit it.</p>
   <h3>Where does Specfort come from?</h3>
-  <p>It's derived from <a href="https://github.com/aiblueprinthq/ai-blueprint">AI Blueprint</a> (MIT) and adds parallel features, security and UI gates, stack-free detection and the installer. MIT licensed.</p>
+  <p>It's derived from <a href="https://github.com/aiblueprinthq/ai-blueprint">AI Blueprint</a> (MIT) and adds isolated features in worktrees, security and UI gates, stack-free detection and the installer. MIT licensed.</p>
 </section>
 
 <section id="layout" data-group="Help" data-title="Files and folders">
@@ -488,8 +491,7 @@ factory/
   history/                   # shipped items
 .claude/
   settings.json              # permissions + guard hooks
-  hooks/                     # guard-bash, guard-files, guard-agents, scan-write
-  agents/                    # builder (one per feature, in parallel)
+  hooks/                     # guard-bash, guard-files, guard-agents (no subagents), scan-write
   checks/                    # spec-critic, threat-modeler, verifier, ui-critic,
                              # security-auditor, reviewer (main session)
   skills/                    # onboard plan design spec run build verify

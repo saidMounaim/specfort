@@ -17,8 +17,8 @@ disable-model-invocation: true
    includes an abuse case reproducing the exploit), and 1–4 steps.
 4. Run `.claude/checks/spec-critic.md` once yourself (no subagent); fold in fixes; ask the user to approve.
    On yes: `node scripts/factory.mjs set fix-<slug> approved`.
-5. Offer `/run fix-<slug>` (pipeline in its own worktree) — fixes run in
-   parallel with features when their fences don't overlap.
+5. Offer `/run fix-<slug>` (pipeline in its own worktree) — a fix can be
+   in flight alongside features when their fences don't overlap.
 
 Security fixes with an active exploit: say so plainly, mark `risk: high`, and
 keep details out of commit messages until the user decides on disclosure.

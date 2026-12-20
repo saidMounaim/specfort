@@ -1,6 +1,6 @@
 # UX checklist
 
-Used by `/design` when writing `ui.md`, by the builder, and by `ui-critic`.
+Used by `/design` when writing `ui.md`, by `/build`, and by `ui-critic`.
 Each line is pass/fail. "n/a" needs a reason.
 
 ## Task and flow

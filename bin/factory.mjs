@@ -20,16 +20,15 @@ const FORCE = args.includes("--force");
 
 // Managed: the factory owns these and `update` refreshes them.
 const MANAGED = [
-  ".claude/skills", ".claude/agents", ".claude/checks", ".claude/hooks",
+  ".claude/skills", ".claude/checks", ".claude/hooks",
   "scripts/factory.mjs", "scripts/test",
   "factory/work/_template", "factory/NOTICE.md",
 ];
 // Retired: managed by older versions, removed on `update` when you never edited them.
 const RETIRED = [
   "factory/stacks",
-  // Review agents became same-session checklists in .claude/checks/.
-  ".claude/agents/spec-critic.md", ".claude/agents/threat-modeler.md", ".claude/agents/verifier.md",
-  ".claude/agents/ui-critic.md", ".claude/agents/security-auditor.md", ".claude/agents/reviewer.md",
+  // No subagents any more: checks are checklists in .claude/checks/, building is /build in the main session.
+  ".claude/agents",
 ];
 // Seeded once: yours after install — `update` never overwrites them.
 const SEEDED = [
@@ -100,7 +99,52 @@ function mergeAgentsMd() {
   const text = fs.readFileSync(dest, "utf8");
   if (text.includes("Specfort") || text.includes("factory/AGENTS.factory.md")) return;
   put("factory/AGENTS.factory.md", src);
-  put("AGENTS.md", `${text.trimEnd()}\n\n## Specfort\n\nThis project uses the Specfort workflow. Read and follow\n\`factory/AGENTS.factory.md\` (laws, workflow, parallel rules, UI rule, commands).\n`, "merge");
+  put("AGENTS.md", `${text.trimEnd()}\n\n## Specfort\n\nThis project uses the Specfort workflow. Read and follow\n\`factory/AGENTS.factory.md\` (laws, workflow, worktree rules, UI rule, commands).\n`, "merge");
+}
+// Sections of AGENTS.md exactly as older versions shipped them (sha256, first 16 hex chars).
+// `update` swaps an untouched section for the current one and drops retired ones; a section you
+// edited is kept. "" is the text before the first heading.
+const AGENTS_SHIPPED = {
+  "": ["eb9c508bfe7e745d", "aa6bb921bbbc7910"],
+  "What this is": ["02341c3c8abd3464"],
+  "The three laws": ["f3139504a018f5d6"],
+  "Proportional engineering": ["8a466c1f1e9261da"],
+  "Where things live": ["346775c943c6fb78", "1b928b1411bf5d50"],
+  "Workflow": ["f4f7a6d927161e58", "3d9deb08b14f3d4a", "b8d960e77f7879ec", "457c9b0579be55e3"],
+  "UI rule": ["443a0fca9139ca81", "c366150b8facfc07"],
+  "Parallel-work rules": ["5c01015d7f7cd9ce"],
+  "Stack and commands": ["e451bd61a4465edc"],
+};
+const AGENTS_RENAMED = { "Parallel-work rules": "Worktree rules" };
+function splitSections(text) {
+  const [head, ...rest] = text.replace(/\r\n/g, "\n").split(/^(?=## )/m);
+  return [["", head.trimEnd()], ...rest.map(p => [p.match(/^## (.+)/)[1].trim(), p.trimEnd()])];
+}
+// Bring the factory's AGENTS.md (or factory/AGENTS.factory.md) up to date, section by section.
+function migrateAgentsMd() {
+  const rel = ["factory/AGENTS.factory.md", "AGENTS.md"].find(r => fs.existsSync(path.join(CWD, r)) &&
+    (r !== "AGENTS.md" || fs.readFileSync(path.join(CWD, r), "utf8").includes("Specfort")));
+  if (!rel) return;
+  const text = fs.readFileSync(path.join(CWD, rel), "utf8");
+  const ours = new Map(splitSections(fs.readFileSync(path.join(PKG, "AGENTS.md"), "utf8")));
+  const out = [], kept = [];
+  for (const [name, body] of splitSections(text)) {
+    const target = AGENTS_RENAMED[name] ?? name;
+    if (!AGENTS_SHIPPED[name]?.includes(hash(body))) { out.push(body); if (body !== ours.get(name)) kept.push([name, body]); continue; }
+    if (ours.has(target) && !out.includes(ours.get(target))) out.push(ours.get(target)); // untouched → current text
+    // untouched and retired → dropped
+  }
+  // New sections go before "Stack and commands" (or at the end).
+  const names = splitSections(out.join("\n\n")).map(([n]) => n);
+  for (const [name, body] of ours) {
+    if (names.includes(name)) continue;
+    const at = out.findIndex(b => /^## Stack and commands/.test(b));
+    out.splice(at < 0 ? out.length : at, 0, body);
+  }
+  const next = out.filter(Boolean).join("\n\n") + "\n";
+  if (next !== text.replace(/\r\n/g, "\n")) put(rel, next, "merge");
+  if (kept.some(([, b]) => /`builder`|builder agent|subagent/.test(b)))
+    note("check", rel, color(33, "(a section you edited still mentions the builder agent or subagents — Specfort now runs everything in the main session; update it)"));
 }
 // .claude/settings.json: union permissions, append hooks that aren't there yet.
 function mergeSettings() {
@@ -182,7 +226,8 @@ function install(mode) {
   for (const rel of MANAGED.flatMap(walk)) copy(rel, { overwrite: mode === "update" });
   if (mode === "update") retire(prev);
   for (const rel of SEEDED) if (rel !== "AGENTS.md" && rel !== "factory/config.json") copy(rel, { overwrite: false });
-  mergeAgentsMd(); mergeClaudeMd(); mergeSettings(); mergeGitignore(); mergeConfig();
+  mergeAgentsMd(); if (mode === "update") migrateAgentsMd();
+  mergeClaudeMd(); mergeSettings(); mergeGitignore(); mergeConfig();
   for (const d of ["factory/work", "factory/history"]) if (!DRY) fs.mkdirSync(path.join(CWD, d), { recursive: true });
 
   console.log(`\n${color(1, `Specfort ${VERSION}`)} — ${mode}${DRY ? " (dry run)" : ""}\n`);
@@ -207,6 +252,9 @@ function doctor() {
     const s = JSON.parse(fs.readFileSync(path.join(CWD, ".claude/settings.json"), "utf8"));
     ok("Guard hooks wired", ["guard-bash.mjs", "guard-agents.mjs"].every(h => JSON.stringify(s.hooks ?? {}).includes(h)));
   } catch { ok("Guard hooks wired", false, "settings.json missing or invalid"); }
+  const agents = path.join(CWD, ".claude", "agents");
+  const leftover = fs.existsSync(agents) ? fs.readdirSync(agents).filter(f => f.endsWith(".md")) : [];
+  ok("No subagents", !leftover.length, leftover.length ? `.claude/agents/${leftover.join(", ")} — Specfort runs everything in the main session; run update or delete them` : "");
   ok("Project detected", fs.existsSync(path.join(CWD, "factory/stack.json")), "run /onboard");
   if (fs.existsSync(path.join(CWD, "scripts/test/factory.test.mjs"))) {
     const r = spawnSync("node", ["--test", "--test-reporter=tap", "scripts/test/factory.test.mjs"], { cwd: CWD, encoding: "utf8" });

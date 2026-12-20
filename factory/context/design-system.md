@@ -2,7 +2,7 @@
 
 <!-- factory:design-required -->
 Created by `/design system`. It is the single source for every UI decision.
-Builders use only these tokens and components. `ui-critic` reviews against this
+The build uses only these tokens and components. `ui-critic` reviews against this
 file, `.claude/skills/design/reference/anti-slop.md` and `ux-checklist.md`.
 
 ## 1. Direction

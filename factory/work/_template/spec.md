@@ -6,7 +6,7 @@ status: draft            # draft → approved → building → verifying → sec
 risk: low                # low | medium | high — from security-standards S1 triage
 ui: false                # true when users see or interact with anything new → /design writes ui.md
 needs: []                # build-plan ids that must be shipped first
-touches:                 # every path/glob this item may create or edit — the builder's fence
+touches:                 # every path/glob this item may create or edit — the build's fence
   - "src/example/**"
 branch: "feature/<slug>"
 attempt: 1
@@ -135,7 +135,7 @@ fresh session resumes at the first unchecked box.
 - Integration / e2e: …
 - Manual "try it now" (one short path a human can click): …
 
-## 9. Notes for the builder
+## 9. Notes for the build
 
 Conventions, gotchas, the simplest-option choices already made (and why).
 

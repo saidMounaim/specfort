@@ -5,10 +5,11 @@
     "featureBranchPrefix": "feature/",
     "fixBranchPrefix": "fix/",
     "worktreeRoot": "../{repo}.worktrees",
+    "worktreeSetup": "install",
     "landing": "local-merge"
   },
   "parallel": {
-    "maxConcurrent": 3,
+    "maxConcurrent": 2,
     "maxSpecsPerBatch": 5
   },
   "hotFiles": [

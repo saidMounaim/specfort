@@ -4,7 +4,7 @@
 //   board                     Print and write factory/board.md (all items, all worktrees)
 //   new <id>                  Create factory/work/<id>-<slug>/ from the template
 //   ready [--json]            Approved items that can start now, as a parallel-safe batch
-//   worktree <item>           Create the item's worktree + branch and move its folder in
+//   worktree <item>           Create the item's worktree + branch, move its folder in, list setup commands
 //   worktree-remove <item>    Remove a clean worktree (never forces)
 //   set <item> <status>       Change an item's status in its spec front matter
 //   fingerprint [--base b]    Hash of everything this branch changes vs the default branch
@@ -18,6 +18,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -306,8 +307,19 @@ function cmdReady(json) {
 
 function worktreeRoot() {
   const main = mainRoot();
-  const tpl = CFG.git?.worktreeRoot ?? "../{repo}.worktrees";
-  return path.resolve(main, tpl.replace("{repo}", path.basename(main)));
+  const tpl = (CFG.git?.worktreeRoot ?? "../{repo}.worktrees").replace("{repo}", path.basename(main));
+  // "~/…" means the user's home folder, e.g. "~/.specfort-worktrees/{repo}".
+  const home = tpl === "~" || /^~[\\/]/.test(tpl) ? path.join(os.homedir(), tpl.slice(1)) : tpl;
+  return path.resolve(main, home);
+}
+
+// Commands that prepare a fresh worktree (git.worktreeSetup): "install" (default) = the locked
+// install of every root detected in it; "none" (or null/false) = nothing; any other text = that command.
+function worktreeSetup(dir) {
+  const mode = CFG.git?.worktreeSetup === undefined ? "install" : CFG.git.worktreeSetup;
+  if (!mode || mode === "none") return [];
+  if (mode !== "install") return [String(mode)];
+  return detectStacks(dir).roots.filter(r => r.install).map(r => inDir(r.path, r.install));
 }
 
 function cmdWorktree(ref) {
@@ -328,7 +340,9 @@ function cmdWorktree(ref) {
   if (!tracked) fs.rmSync(it.folder, { recursive: true, force: true }); // move untracked drafts
   let spec = fs.readFileSync(path.join(target, "spec.md"), "utf8");
   fs.writeFileSync(path.join(target, "spec.md"), setFrontMatterField(spec, "status", "building"));
-  console.log(JSON.stringify({ item: it.name, worktree: dest, branch, moved: !tracked }, null, 2));
+  const setup = worktreeSetup(dest);
+  console.log(JSON.stringify({ item: it.name, worktree: dest, branch, moved: !tracked, setup }, null, 2));
+  if (setup.length) console.log(`\nRun the setup commands above inside ${dest} before building (dependencies are not shared between worktrees).`);
   console.log(`\nNo .env files were copied. If the app needs them, ask the user to provide them in ${dest}.`);
 }
 
@@ -339,6 +353,14 @@ function cmdWorktreeRemove(ref) {
   if (dirty) die(`worktree ${it.location} has uncommitted changes — not removing`);
   git(["worktree", "remove", it.location]);
   console.log(`removed ${it.location}`);
+  // Last feature gone → drop the empty worktrees folder too, so nothing is left next to the repo.
+  // Compare real paths: git reports them resolved (/private/var/… on macOS), config may go through a symlink.
+  const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+  const parent = path.dirname(it.location);
+  if (real(parent) === real(worktreeRoot()) && fs.existsSync(parent) && !fs.readdirSync(parent).length) {
+    fs.rmdirSync(parent);
+    console.log(`removed empty ${parent}`);
+  }
 }
 
 function cmdSet(ref, status) {
@@ -587,9 +609,10 @@ const ECOSYSTEMS = [
       { name: "npm", lockfiles: ["package-lock.json", "npm-shrinkwrap.json"], run: "npm run", install: "npm ci", audit: "npm audit --omit=dev --audit-level=high", add: "npm install" },
     ],
     ci: ctx => {
-      const node = ["- uses: actions/setup-node@v4", "  with:", "    node-version: 22"];
+      const node = ["- uses: actions/setup-node@v5", "  with:", "    node-version: 22"];
       if (ctx.pm.name === "bun") return ["- uses: oven-sh/setup-bun@v2"];
-      if (ctx.pm.name !== "pnpm") return node;
+      // setup-node v5 turns caching on by itself when package.json names a package manager: keep it explicit.
+      if (ctx.pm.name !== "pnpm") return [...node, "    package-manager-cache: false"];
       // pnpm/action-setup needs a version unless package.json pins one in "packageManager".
       const pinned = /^pnpm@/.test(readJson(ctx.root, ctx.pmDir, "package.json")?.packageManager ?? "");
       return ["- uses: pnpm/action-setup@v4", ...(pinned ? [] : ["  with:", "    version: 10"]), ...node, "    cache: pnpm"];
@@ -884,7 +907,7 @@ function cmdCi(args) {
   const job = (r, i) => {
     const wd = r.path === "." ? "" : `\n        working-directory: ${r.path}`;
     const steps = [
-      "      - uses: actions/checkout@v4",
+      "      - uses: actions/checkout@v5",
       r.ci?.setup?.length ? ind(r.ci.setup, 6) : null,
       (() => {
         const owner = r.install ? r : st.roots.find(o => o.path === r.lockRoot && o.install);
@@ -912,10 +935,11 @@ jobs:
   secrets:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
+          package-manager-cache: false
       - name: Factory tests
         run: node --test scripts/test/factory.test.mjs
       - name: Secret scan
