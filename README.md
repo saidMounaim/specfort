@@ -140,7 +140,7 @@ factory/
   history/                 # shipped items
 .claude/
   settings.json            # permissions + hooks
-  hooks/                   # guard-bash, guard-files, scan-write
+  hooks/                   # guard-bash, guard-files, guard-agents (builder only), scan-write
   agents/                  # builder (the only subagent: one per feature, in parallel)
   checks/                  # spec-critic, threat-modeler, verifier, ui-critic, security-auditor, reviewer (main session)
   skills/                  # onboard plan design spec run build verify secure review ship fix status explore debug

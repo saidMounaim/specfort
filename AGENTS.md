@@ -94,7 +94,8 @@ inside a worktree. Small changes and bugs use `/fix`. Read-only helpers:
 Skills live in `.claude/skills/<name>/SKILL.md` (Claude Code, `/name`) and are
 mirrored to `.agents/skills/` for Codex (`$name`) by
 `node scripts/factory.mjs sync`. The only subagent is `builder`
-(`.claude/agents/`). Every check (spec critique, threat model, verify, UI,
+(`.claude/agents/`), launched only by `/run` and `/build`;
+`.claude/hooks/guard-agents.mjs` blocks every other subagent. Every check (spec critique, threat model, verify, UI,
 security, review) is a checklist in `.claude/checks/` that the main session
 follows itself; receipts say `same-session`.
 

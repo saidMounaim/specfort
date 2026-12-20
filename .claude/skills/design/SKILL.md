@@ -35,12 +35,19 @@ truth: adapt to it instead of inventing a new look.
    `factory/config.json → ui.tokenFiles`, so `ui-lint` allows raw values only there. Include: color roles with light+dark, type
    scale, space, radius, elevation, motion. Check every text/background pair
    for AA contrast and list the ratios. One accent color.
-5. **Components.** Fill the inventory. Build or normalize only the primitives
-   that every feature needs (Button, Field, Dialog, EmptyState, ErrorState,
-   Skeleton), each with all its states, as a small fenced `/fix`-style work
-   item. A design system is code, so it goes through the gates too.
-6. Optional: a `/design preview` page (dev-only route) that shows every token
-   and component in every state. It's the reference for builders and the critic.
+5. **Components.** Fill the component inventory in §3 of `design-system.md`:
+   what exists, what's missing, and the states each primitive needs (Button,
+   Field, Dialog, EmptyState, ErrorState, Skeleton). Write it down only. Missing
+   primitives are built later by the first UI feature that needs them, inside
+   its own spec.
+6. **Check once and stop.** Run `node scripts/factory.mjs ui-lint` on the token
+   files, fix what it reports, then tell the user what you wrote and stop.
+
+**Scope.** `/design system` only writes `factory/context/design-system.md`
+and the token files. It never creates a work item and never starts `/fix`,
+`/spec`, `/build`, `/run`, `/verify`, `/secure`, `/review` or any subagent.
+A dev-only preview page of every token and component is made only if the user
+asks for one.
 
 ## /design <ids…> (per feature, called by /spec for `ui: true` items)
 

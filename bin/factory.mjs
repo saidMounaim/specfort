@@ -205,7 +205,7 @@ function doctor() {
     ok(f, fs.existsSync(path.join(CWD, f)));
   try {
     const s = JSON.parse(fs.readFileSync(path.join(CWD, ".claude/settings.json"), "utf8"));
-    ok("Guard hooks wired", JSON.stringify(s.hooks ?? {}).includes("guard-bash.mjs"));
+    ok("Guard hooks wired", ["guard-bash.mjs", "guard-agents.mjs"].every(h => JSON.stringify(s.hooks ?? {}).includes(h)));
   } catch { ok("Guard hooks wired", false, "settings.json missing or invalid"); }
   ok("Project detected", fs.existsSync(path.join(CWD, "factory/stack.json")), "run /onboard");
   if (fs.existsSync(path.join(CWD, "scripts/test/factory.test.mjs"))) {

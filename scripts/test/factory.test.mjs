@@ -244,6 +244,13 @@ describe("guard-files", () => {
   test("allow normal source edit", () => assert.equal(runHook("guard-files.mjs", ev("Edit", "src/app.ts")), "allow"));
 });
 
+describe("guard-agents", () => {
+  const ev = (type) => ({ tool_name: "Agent", tool_input: type === undefined ? { prompt: "x" } : { subagent_type: type, prompt: "x" } });
+  test("allow builder", () => assert.equal(runHook("guard-agents.mjs", ev("builder")), "allow"));
+  for (const t of ["spec-critic", "threat-modeler", "general-purpose", "Explore", "fork", undefined])
+    test(`block ${t ?? "default agent"}`, () => assert.equal(runHook("guard-agents.mjs", ev(t)), "block"));
+});
+
 // ---------- end-to-end: worktree → gate → archive ----------
 test("e2e: parallel scheduling, fences, receipts, gate, archive", () => {
   const d = tmp("e2e");
