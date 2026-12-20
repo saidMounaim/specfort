@@ -27,7 +27,7 @@ admin features · deleting data in bulk · personal data export.
 user-controlled text rendered anywhere · new third-party service or dependency ·
 email/SMS sending · rate-sensitive endpoints (search, sign-up, contact).
 
-Risk decides the gates: medium/high → threat model; high → independent review.
+Risk decides the checks: medium/high → threat model; high → code review.
 
 ## S2. Authentication (ASVS V6, V7)
 

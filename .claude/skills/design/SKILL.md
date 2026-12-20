@@ -1,6 +1,6 @@
 ---
 name: design
-description: Great UI/UX with no AI slop. /design system creates the project's design direction, tokens and component inventory once. /design <ids…> writes a UX spec (flow, wireframes, every state, final microcopy, a11y, UI acceptance criteria) for user-facing work items. /design review <id> runs the fresh ui-critic on built UI. Use for design, UI, UX, "make it look good", "no AI slop", a design system, or wireframes.
+description: Great UI/UX with no AI slop. /design system creates the project's design direction, tokens and component inventory once. /design <ids…> writes a UX spec (flow, wireframes, every state, final microcopy, a11y, UI acceptance criteria) for user-facing work items. /design review <id> runs the UI critique on built UI in the main session. Use for design, UI, UX, "make it look good", "no AI slop", a design system, or wireframes.
 disable-model-invocation: true
 ---
 
@@ -68,8 +68,8 @@ the user pick before the spec is approved.
 
 ## /design review <id> (after build, called by /run for `ui: true` items)
 
-Launch the `ui-critic` subagent with the worktree path and item folder.
-Record its findings in `findings.md` (slop or a11y failures on the primary flow
+Follow `.claude/checks/ui-critic.md` yourself, in this session (no subagent).
+Record the findings in `findings.md` (slop or a11y failures on the primary flow
 are P1; polish is P2/P3) and a `## ui — pass|fail` receipt in `review.md` with
 the fingerprint and screenshot paths.
 

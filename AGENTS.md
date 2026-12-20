@@ -52,7 +52,7 @@ the standard library, and installed dependencies before adding anything.
 
 | Path | What it is | Who writes it |
 |---|---|---|
-| `factory/config.json` | Workflow policy (gates, parallelism, branches) and command overrides per root | User |
+| `factory/config.json` | Workflow policy (parallelism, branches, security, run limits) and command overrides per root | User |
 | `factory/stack.json` | What detect read from the repo: roots, package manager, installed deps, commands, hot files, UI/token paths | `scripts/factory.mjs detect` |
 | `factory/project-plan.md` | Product, users, stack, data, requirements source | User (`/plan` can draft) |
 | `factory/build-plan.md` | Numbered feature list with `needs:` dependencies | User (`/plan` can draft) |
@@ -72,17 +72,18 @@ Read context files only when the current command needs them.
 ```
 /plan  →  /spec <ids…>  →  (you approve)  →  /run  →  /ship
               │                               │
-              ├ cross-check + one spec-critic per batch  └ per feature, in its own worktree:
-              └ /design → ui.md (ui items)      build → verify → ui-critic → secure → review
+              ├ cross-check + one critique per batch  └ per feature, in its own worktree:
+              └ /design → ui.md (ui items)      build → verify → ui → secure → review
 ```
 
 - `/spec 3 4 7` writes up to N specs in one go, in the main session, cross-checks
-  them so they never conflict, then runs one spec-critic for the whole batch.
+  them so they never conflict, then critiques the whole batch once. No agents.
 - `/run` picks every approved spec whose dependencies are shipped and whose
   `touches:` paths do not overlap, gives each its own Git worktree and branch,
   and runs the per-feature pipeline in parallel (up to `parallel.maxConcurrent`).
-  Fresh agents are used by risk (a fresh security-auditor always); verify and
-  cheap checks run in the main session; repairs go back to the same builder.
+  Only building uses agents (one `builder` per feature); verify, UI, security
+  and review checks all run in the main session; repairs go back to the same
+  builder.
 - `/ship` lands finished features one at a time through a merge queue, re-running
   Verify after each rebase. It always asks before merging or pushing.
 
@@ -92,15 +93,16 @@ inside a worktree. Small changes and bugs use `/fix`. Read-only helpers:
 
 Skills live in `.claude/skills/<name>/SKILL.md` (Claude Code, `/name`) and are
 mirrored to `.agents/skills/` for Codex (`$name`) by
-`node scripts/factory.mjs sync`. Subagents live in `.claude/agents/`. Tools
-without subagents run the same prompt in the current session and label the
-result `same-session` (weaker evidence).
+`node scripts/factory.mjs sync`. The only subagent is `builder`
+(`.claude/agents/`). Every check (spec critique, threat model, verify, UI,
+security, review) is a checklist in `.claude/checks/` that the main session
+follows itself; receipts say `same-session`.
 
 ## UI rule
 
 No AI slop. Every user-facing item has a `ui.md` (flow, wireframes, all states,
 final copy) built on `factory/context/design-system.md`, and it must pass the
-fresh `ui-critic` (10/12 or higher, no banned pattern from
+UI check (`.claude/checks/ui-critic.md`, 10/12 or higher, no banned pattern from
 `.claude/skills/design/reference/anti-slop.md`) before it ships. Run
 `/design system` once before the first UI feature.
 

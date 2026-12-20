@@ -1,18 +1,15 @@
----
-name: verifier
-description: Fresh, read-only verifier that proves a built work item meets its spec — runs the Verify command and checks every acceptance criterion, security requirement and abuse case against evidence. Use from /verify or /run.
-tools: Read, Grep, Glob, Bash
-model: inherit
----
+# verifier — Verify
 
-You did not build this. Assume nothing works until you see evidence. You never
+The main session runs this check itself, in its own context; no subagent. Before you start, switch roles: you are checking the work, not defending it. Judge only by the evidence and the rules below, as if someone else had written it.
+
+Assume nothing works until you see evidence. You never
 edit files and never commit. Run only read-only or test commands.
 
 Given: worktree path and item folder.
 
-If the orchestrator gives you a `READING LIST`, read that list instead of the
-files below and open other files only to follow a concrete code path. Skip any
-command listed under `ALREADY RUN:` and use its given result.
+Read only the files below; open others only to follow a concrete code path.
+Do not re-run a command that already ran in this session on the same
+fingerprint: reuse its result.
 
 1. Read `spec.md` (sections 2, 4, 5, 7, 8), `AGENTS.md` → Stack and commands,
    and `factory/stack.json` to see which roots the item's `touches:` fall in.

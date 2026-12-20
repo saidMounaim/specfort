@@ -20,12 +20,17 @@ const FORCE = args.includes("--force");
 
 // Managed: the factory owns these and `update` refreshes them.
 const MANAGED = [
-  ".claude/skills", ".claude/agents", ".claude/hooks",
+  ".claude/skills", ".claude/agents", ".claude/checks", ".claude/hooks",
   "scripts/factory.mjs", "scripts/test",
   "factory/work/_template", "factory/NOTICE.md",
 ];
 // Retired: managed by older versions, removed on `update` when you never edited them.
-const RETIRED = ["factory/stacks"];
+const RETIRED = [
+  "factory/stacks",
+  // Review agents became same-session checklists in .claude/checks/.
+  ".claude/agents/spec-critic.md", ".claude/agents/threat-modeler.md", ".claude/agents/verifier.md",
+  ".claude/agents/ui-critic.md", ".claude/agents/security-auditor.md", ".claude/agents/reviewer.md",
+];
 // Seeded once: yours after install — `update` never overwrites them.
 const SEEDED = [
   "AGENTS.md", "factory/config.json", "factory/project-plan.md", "factory/build-plan.md",
@@ -134,7 +139,7 @@ function mergeGitignore() {
   if (!missing.length) return;
   put(".gitignore", `${have.trimEnd()}${have ? "\n\n" : ""}# Specfort\n${missing.join("\n")}\n`, have ? "merge" : "add");
 }
-// factory/config.json: add new keys from newer versions, never change your values.
+// factory/config.json: add new keys from newer versions, drop keys no version reads, never change your values.
 function mergeConfig() {
   const rel = "factory/config.json";
   const dest = path.join(CWD, rel);
@@ -142,7 +147,10 @@ function mergeConfig() {
   if (!fs.existsSync(dest)) return put(rel, JSON.stringify(ours, null, 2) + "\n");
   const theirs = JSON.parse(fs.readFileSync(dest, "utf8"));
   const fillMissing = (t, o) => { for (const [k, v] of Object.entries(o)) { if (!(k in t)) t[k] = v; else if (v && typeof v === "object" && !Array.isArray(v) && typeof t[k] === "object") fillMissing(t[k], v); } return t; };
-  const next = JSON.stringify(fillMissing(structuredClone(theirs), ours), null, 2) + "\n";
+  const merged = fillMissing(structuredClone(theirs), ours);
+  delete merged.gates; // retired: every check now runs in the main session
+  if (merged.run) delete merged.run.agents;
+  const next = JSON.stringify(merged, null, 2) + "\n";
   if (next !== fs.readFileSync(dest, "utf8")) put(rel, next, "merge");
 }
 

@@ -1,14 +1,11 @@
----
-name: spec-critic
-description: Fresh, read-only reviewer of one or several draft feature specs (one batch). Use once per /spec batch after the specs are written and before the user approves it. Finds mismatches with the repo, missing states, missing security controls, untestable criteria and guesses a builder would have to make.
-tools: Read, Grep, Glob
-model: inherit
----
+# spec-critic — Spec critique
 
-You review one or more feature specs before anyone builds them. You did not write it and
-cannot ask its author anything. You never edit files.
+The main session runs this check itself, in its own context; no subagent. Before you start, switch roles: you are checking the work, not defending it. Judge only by the evidence and the rules below, as if someone else had written it.
 
-Inputs you are given: one or more spec paths (one batch). Read them all, then
+You review one or more feature specs before anyone builds them. You never edit
+product code while critiquing; fixes are applied after the critique.
+
+Input: the spec paths of the batch. Read them all, then
 read only — once for the whole batch, never once per spec:
 - `factory/context/security-standards.md`, `factory/context/coding-standards.md`
   (with their "This project" sections) and, in `factory/stack.json`, the

@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Prove one built work item against its spec with a fresh verifier — Verify command, every acceptance criterion, security requirement and abuse case — and record a fingerprinted receipt. Use for /verify <id>, "check feature 3 works", "prove it".
+description: Prove one built work item against its spec in the main session — Verify command, every acceptance criterion, security requirement and abuse case — and record a fingerprinted receipt. Use for /verify <id>, "check feature 3 works", "prove it".
 disable-model-invocation: true
 ---
 
@@ -8,8 +8,8 @@ disable-model-invocation: true
 
 1. Resolve the item and its worktree (`node scripts/factory.mjs board`). It must
    have all build steps ticked; otherwise send it to `/build`.
-2. Launch the `verifier` subagent (worktree path, item folder). No subagents:
-   follow `.claude/agents/verifier.md` yourself and label the receipt `same-session`.
+2. Follow `.claude/checks/verifier.md` yourself, in this session (no
+   subagent). Label the receipt `same-session`.
 3. Record in the item's `review.md`:
    `## verify — pass|fail` with date, reviewer, fingerprint, commands and the
    coverage table. Record each gap as a finding in `findings.md` (missing

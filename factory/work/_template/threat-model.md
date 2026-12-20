@@ -1,6 +1,7 @@
 # Threat model — <title>
 
-Written by the `threat-modeler` subagent for medium/high-risk items. Keep it to
+Written in the main session by `/spec` (`.claude/checks/threat-modeler.md`) for
+medium/high-risk items. Keep it to
 what this feature actually adds or changes.
 
 ## Data flow

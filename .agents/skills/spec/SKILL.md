@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Write security-first, testable specs for one or several build-plan features at once (e.g. /spec 3 4 7, /spec next 3). Each spec gets EARS acceptance criteria, an authorization matrix, abuse cases, a fence of files it may touch, a cross-check so specs in one batch never conflict, one fresh spec-critic review for the whole batch and, for risky work, a threat model. Use for /spec, planning features, or "spec the next features".
+description: Write security-first, testable specs for one or several build-plan features at once (e.g. /spec 3 4 7, /spec next 3). Each spec gets EARS acceptance criteria, an authorization matrix, abuse cases, a fence of files it may touch, a cross-check so specs in one batch never conflict, one spec critique for the whole batch and, for risky work, a threat model, all in the main session with no subagents. Use for /spec, planning features, or "spec the next features".
 disable-model-invocation: true
 ---
 
@@ -99,24 +99,19 @@ item on the board. Pay attention to details — this is where parallel work brea
 
 Fix what has one sensible answer; anything else is an Open question.
 
-## 6. Harden (fresh eyes, few agents)
+## 6. Harden (same session, no agents)
 
-Agent use follows `factory/config.json → gates`:
+Everything here runs in this session. Never launch a subagent.
 
-- `specCritic: "batch"` (default) — launch **one** `spec-critic` subagent for
-  the whole batch, with every spec path. It also checks cross-spec conflicts.
-  `"per-spec"` launches one per spec (most tokens). `"same-session"` launches
-  none: run the spec-critic prompt yourself.
-- Threat models (risk medium or high): write `threat-model.md` yourself from
-  `.claude/agents/threat-modeler.md` and the template, labelled `same-session`.
-  Launch a `threat-modeler` subagent only for **high** risk
-  (`threatModeler: "when-high"`; `"always"` for every medium/high item,
-  `"never"` to write all of them yourself). Launch it in the same message as
-  the critic.
-- For `ui: true`, the critic also reviews `ui.md` against the anti-slop rules
+- **Critique**: once all drafts are written, run `.claude/checks/spec-critic.md`
+  once for the whole batch, with every spec path. It also checks cross-spec
+  conflicts.
+- **Threat models** (risk medium or high): write `threat-model.md` for each
+  item from `.claude/checks/threat-modeler.md` and the template.
+- For `ui: true`, the critique also covers `ui.md` against the anti-slop rules
   and UX checklist; a design score under 10/12 gets one revision.
 
-Tools without subagents: run the same prompts yourself and label them `same-session`.
+Record the critic line in the footer as `same-session`.
 
 Triage every returned point against repo evidence:
 - **Drop** — wrong or already covered.
@@ -125,7 +120,7 @@ Triage every returned point against repo evidence:
 
 Merge proposed SRs, ABs and touches from the threat model. Fill the footer
 (critic line, score from `reference/rubric.md`). A score below 8 gets one more
-revision pass (by you, not a new agent) before review.
+revision pass before review.
 
 ## 7. Hand off for approval
 

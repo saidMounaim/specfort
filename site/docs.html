@@ -97,13 +97,13 @@
   <p class="lead muted">Specfort is a workflow you install into a project so Claude Code (and Codex) build software the way a careful senior team would: spec first, security built in, several features at once, and nothing merged without your yes.</p>
   <h3>In one picture</h3>
   <div class="flow"><span>/plan</span><b>→</b><span>/spec</span><b>→</b><span>you approve</span><b>→</b><span>/run</span><b>→</b><span>/ship</span></div>
-  <p>You make four kinds of decisions: <strong>the plan</strong>, <strong>the specs</strong>, <strong>the design direction</strong> and <strong>each merge</strong>. Specfort does the rest with separate agents: a spec critic, a threat modeler, builders, a verifier, a UI critic, a security auditor and a reviewer. None of them checks its own work.</p>
+  <p>You make four kinds of decisions: <strong>the plan</strong>, <strong>the specs</strong>, <strong>the design direction</strong> and <strong>each merge</strong>. Specfort does the rest. Builder agents build features in parallel, one per feature. Every check runs in your main session from a written checklist: spec critique, threat model, verify, UI critique, security audit and code review. So no tokens are spent on extra agents re-reading your project.</p>
   <h3>What you get</h3>
   <ul>
     <li><strong>Great specs</strong>: testable acceptance criteria, every UI state, an authorization matrix, abuse cases and the exact files a feature may touch.</li>
     <li><strong>Parallel features</strong>: each in its own Git worktree and branch, scheduled so they never collide.</li>
     <li><strong>Security gates</strong>: risk triage, threat models, an adversarial auditor, secret scanning, dependency audits and guard hooks.</li>
-    <li><strong>A UI gate</strong>: a design system, a UX spec per screen, a lint for AI-slop patterns and a fresh UI critic.</li>
+    <li><strong>A UI gate</strong>: a design system, a UX spec per screen, a lint for AI-slop patterns and a UI critique.</li>
     <li><strong>Any stack</strong>: no presets — it reads what you installed (Node, Deno, Python, PHP, Ruby, Go, Flutter, Rust, JVM, .NET, Elixir, Swift), and anything else through a Makefile or justfile.</li>
   </ul>
   <div class="next"><a href="#install">Install →</a></div>
@@ -286,7 +286,7 @@ node scripts/factory.mjs worktree 3</code></pre>
       <tr><td><code>/spec &lt;ids&gt;</code></td><td>Writes several specs in parallel. Also <code>/spec next 3</code> and <code>--quick</code>.</td><td>Yes</td></tr>
       <tr><td><code>/run</code></td><td>Builds every startable approved feature in parallel through all gates. <code>--resume</code>, <code>--max N</code>, or ids to limit it.</td><td>Yes, in worktrees</td></tr>
       <tr><td><code>/build &lt;id&gt;</code></td><td>Builds or repairs one feature in its worktree.</td><td>Yes</td></tr>
-      <tr><td><code>/verify &lt;id&gt;</code></td><td>Proves one feature against its spec with a fresh verifier.</td><td>Receipts only</td></tr>
+      <tr><td><code>/verify &lt;id&gt;</code></td><td>Proves one feature against its spec: every criterion needs evidence.</td><td>Receipts only</td></tr>
       <tr><td><code>/secure &lt;id&gt;</code></td><td>Adversarial security review of one branch. <code>/secure project</code> audits the whole repo.</td><td>Receipts only</td></tr>
       <tr><td><code>/review &lt;id&gt;</code></td><td>Independent code review (required for high risk).</td><td>Receipts only</td></tr>
       <tr><td><code>/ship</code></td><td>Merge queue: gate → rebase → re-prove → ask → merge → archive.</td><td>After your yes</td></tr>
@@ -306,7 +306,7 @@ node scripts/factory.mjs worktree 3</code></pre>
     <thead><tr><th>Command</th><th>What it does</th></tr></thead>
     <tbody>
       <tr><td><code>npx specfort init</code></td><td>Install into the current project. Safe to run twice.</td></tr>
-      <tr><td><code>npx specfort update</code></td><td>Refresh skills, agents, hooks, CLI and templates. Never touches your plans, specs, standards, design system or config values. Skips factory files you edited unless you pass <code>--force</code>.</td></tr>
+      <tr><td><code>npx specfort update</code></td><td>Refresh skills, the builder agent, checks, hooks, CLI and templates. Never touches your plans, specs, standards, design system or config values. Skips factory files you edited unless you pass <code>--force</code>.</td></tr>
       <tr><td><code>npx specfort doctor</code></td><td>Check Node, Git, install, hooks, stack and self-tests.</td></tr>
       <tr><td><code>--dry-run</code></td><td>Show what would change.</td></tr>
     </tbody>
@@ -349,7 +349,6 @@ node scripts/factory.mjs worktree 3</code></pre>
       <tr><td><code>parallel.maxConcurrent</code></td><td><code>3</code></td><td>Features in flight at once.</td></tr>
       <tr><td><code>parallel.maxSpecsPerBatch</code></td><td><code>5</code></td><td>Specs written in one <code>/spec</code>.</td></tr>
       <tr><td><code>hotFiles</code></td><td>detected</td><td>Files only one active feature may hold. Filled by <code>detect --apply</code>.</td></tr>
-      <tr><td><code>gates.*</code></td><td>see file</td><td><code>specCritic</code>, <code>threatModel</code>, <code>verify</code>, <code>ui</code>, <code>secure</code>, <code>independentReview</code>, <code>dependencyReview</code>, <code>uiLint</code>.</td></tr>
       <tr><td><code>security.asvsLevel</code></td><td><code>2</code></td><td>OWASP ASVS target level.</td></tr>
       <tr><td><code>security.blockingSeverities</code></td><td><code>["P0","P1"]</code></td><td>Findings that block ship.</td></tr>
       <tr><td><code>security.auditCommand</code></td><td>detected</td><td>Dependency audit, set by <code>detect --apply</code>.</td></tr>
@@ -402,8 +401,8 @@ branch: "feature/projects"
       <tr><td>Threat model</td><td>STRIDE on the feature's data flow, for medium and high risk.</td></tr>
       <tr><td>Build</td><td>Validate → authorize → act at every entry point; owner-scoped queries; security tests as the last step.</td></tr>
       <tr><td>Verify</td><td>Every AC, SR and AB needs evidence. Missing evidence is a fail.</td></tr>
-      <tr><td>Secure</td><td>A fresh auditor hunts with file:line evidence, plus secret scan, dependency audit and SAST.</td></tr>
-      <tr><td>Review</td><td>An independent reviewer for high risk.</td></tr>
+      <tr><td>Secure</td><td>An adversarial audit hunts with file:line evidence, plus secret scan, dependency audit and SAST.</td></tr>
+      <tr><td>Review</td><td>A code review for high risk.</td></tr>
       <tr><td>Ship</td><td>P0/P1 block. Only you can accept one, on the record.</td></tr>
     </tbody>
   </table>
@@ -452,7 +451,7 @@ branch: "feature/projects"
   <h2>Updating</h2>
   <pre><code>npx specfort update --dry-run   # see what would change
 npx specfort update</code></pre>
-  <p>Updated: skills, agents, hooks, the CLI, self-tests and templates. Never touched: your plans, specs, decisions, standards, design system, workflows and config values (new config keys are added). If you edited a factory file, it's skipped and listed; pass <code>--force</code> to replace it.</p>
+  <p>Updated: skills, the builder agent, checks, hooks, the CLI, self-tests and templates. Never touched: your plans, specs, decisions, standards, design system, workflows and config values (new config keys are added). If you edited a factory file, it's skipped and listed; pass <code>--force</code> to replace it.</p>
   <div class="next"><a href="#faq">Troubleshooting →</a></div>
 </section>
 
@@ -479,7 +478,7 @@ npx specfort update</code></pre>
   <pre><code>AGENTS.md                    # rules every agent follows (Claude Code, Codex…)
 CLAUDE.md                    # imports AGENTS.md
 factory/
-  config.json                # policy: gates, parallelism, branches
+  config.json                # policy: parallelism, branches, security
   stack.json                 # generated by detect
   project-plan.md            # product, users, roles, data
   build-plan.md              # numbered features with needs:
@@ -490,8 +489,9 @@ factory/
 .claude/
   settings.json              # permissions + guard hooks
   hooks/                     # guard-bash, guard-files, scan-write
-  agents/                    # spec-critic, threat-modeler, builder, verifier,
-                             # ui-critic, security-auditor, reviewer
+  agents/                    # builder (one per feature, in parallel)
+  checks/                    # spec-critic, threat-modeler, verifier, ui-critic,
+                             # security-auditor, reviewer (main session)
   skills/                    # onboard plan design spec run build verify
                              # secure review ship fix status explore debug
 scripts/factory.mjs          # the project CLI

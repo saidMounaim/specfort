@@ -10,8 +10,8 @@ the same gates. Derived from [AI Blueprint](https://github.com/aiblueprinthq/ai-
 /plan ─▶ /spec 3 4 7 ─▶ you approve ─▶ /run ─────────────────────────────▶ /ship
           │                            │  feature 3 ▸ build ▸ verify ▸ secure ─┐
           ├ interview (≤4 questions)   │  feature 4 ▸ build ▸ verify ▸ secure ─┼▶ merge queue
-          ├ spec-critic (fresh)        │  feature 7 ▸ build ▸ verify ▸ secure ▸ review ─┘  (asks per merge)
-          └ threat-modeler (risky)     └ one worktree + branch each, file fences, no overlaps
+          ├ critique (same session)    │  feature 7 ▸ build ▸ verify ▸ secure ▸ review ─┘  (asks per merge)
+          └ threat model (risky)       └ one worktree + branch each, file fences, no overlaps
 ```
 
 ## What's different from AI Blueprint
@@ -19,10 +19,10 @@ the same gates. Derived from [AI Blueprint](https://github.com/aiblueprinthq/ai-
 | | AI Blueprint | Specfort |
 |---|---|---|
 | Work in flight | one `current-feature.md` per checkout | a folder per item in `factory/work/`, many at once |
-| Parallelism | manual clones/worktrees | `/run` schedules by `needs:` + `touches:` fences, creates worktrees, runs subagents in parallel, `/ship` merge queue |
+| Parallelism | manual clones/worktrees | `/run` schedules by `needs:` + `touches:` fences, creates worktrees, runs one builder agent per feature in parallel, `/ship` merge queue |
 | Spec | goal, steps, done-when | + EARS acceptance criteria, state table, risk triage, auth matrix, abuse cases, file fence, 10-point rubric, always-on critic |
 | Security | optional audit lens | mandatory `/secure` gate, STRIDE threat model for medium/high risk, independent review for high risk, secret scan, dependency audit |
-| UI/UX | — | `/design system` (direction, tokens, components), `ui.md` per feature (flow, wireframes, every state, final copy), anti-slop rules, fresh `ui-critic` with screenshots, 12-point design score as a ship gate |
+| UI/UX | — | `/design system` (direction, tokens, components), `ui.md` per feature (flow, wireframes, every state, final copy), anti-slop rules, a UI critique with screenshots, 12-point design score as a ship gate |
 | Guardrails | written rules | hooks that **enforce** them: no `.env`/key reads, no force-push, ask before push/merge/deploy/new deps, builders can't edit outside their fence, secret scan on every write |
 
 ## Works with whatever you installed
@@ -76,7 +76,7 @@ own files:
   `factory/AGENTS.factory.md`, which your file points to.
 - **Existing `.claude/settings.json`** → permissions and hooks are merged, nothing removed.
 - **`.gitignore`** → only missing lines are appended.
-- **`update`** refreshes skills, agents, hooks, CLI and templates, but
+- **`update`** refreshes skills, the builder agent, checks, hooks, CLI and templates, but
   never touches your plans, specs, standards, design system or config values
   (new config keys are added). A factory file you edited is skipped unless you pass `--force`.
 
@@ -93,7 +93,7 @@ existing codebase. Then in Claude Code: `/onboard` → `/plan` → `/design syst
 | `/onboard` | Detect commands, set the Verify command, security tooling, hygiene |
 | `/design system` · `/design <ids>` · `/design review <id>` | Design system once; UX spec per feature; UI critique of the built screens |
 | `/plan` · `/plan overview` | Interview → project plan + dependency-aware build plan → overview |
-| `/spec 3 4 7` · `/spec next 3` | Write several specs in parallel, critic + threat model, ask for approval |
+| `/spec 3 4 7` · `/spec next 3` | Write several specs in one session, critique + threat model, ask for approval |
 | `/run` · `/run --resume` | Build all unblocked approved items in parallel worktrees through every gate |
 | `/build` `/verify` `/secure` `/review` `<id>` | Run one stage for one item |
 | `/ship` | Merge queue: gate → rebase → re-verify → ask → squash-merge → archive |
@@ -121,8 +121,8 @@ Self-tests: `node --test scripts/test/factory.test.mjs`.
 2. **Threat model** (medium/high): STRIDE on the feature's data flow.
 3. **Build**: validate → authorize → act; owner-scoped queries; security tests last step.
 4. **Verify**: every AC/SR/AB needs evidence; missing evidence = fail.
-5. **Secure**: fresh adversarial auditor + secret scan + `npm audit` (+ semgrep if configured).
-6. **Review**: independent reviewer for high risk.
+5. **Secure**: adversarial audit checklist + secret scan + `npm audit` (+ semgrep if configured).
+6. **Review**: code review for high risk.
 7. **Ship**: P0/P1 block; only you can accept one, in chat, on the record.
 
 Guard hooks live in `.claude/hooks/` and are wired in `.claude/settings.json`.
@@ -141,7 +141,8 @@ factory/
 .claude/
   settings.json            # permissions + hooks
   hooks/                   # guard-bash, guard-files, scan-write
-  agents/                  # spec-critic, threat-modeler, builder, verifier, ui-critic, security-auditor, reviewer
+  agents/                  # builder (the only subagent: one per feature, in parallel)
+  checks/                  # spec-critic, threat-modeler, verifier, ui-critic, security-auditor, reviewer (main session)
   skills/                  # onboard plan design spec run build verify secure review ship fix status explore debug
 scripts/factory.mjs        # detect, ci, board, scheduler, worktrees, gate, secret scan, ui-lint
 scripts/test/              # node --test suite (detect fixtures, hooks, scanner, gate)

@@ -6,7 +6,7 @@ branch changes after it.
 
 <!--
 ## verify — pass
-- When: <ISO date> · Reviewer: <fresh subagent | same-session> · Model: <id or unknown>
+- When: <ISO date> · Reviewer: same-session · Model: <id or unknown>
 - Fingerprint: <sha from `node scripts/factory.mjs fingerprint`> · Commit: <HEAD sha>
 - Evidence: <commands run + result lines; AC ids proven>
 -->

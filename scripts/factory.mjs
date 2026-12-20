@@ -449,7 +449,7 @@ function cmdGate(ref) {
   const findings = fs.existsSync(fpath) ? parseFindings(fs.readFileSync(fpath, "utf8")) : [];
   const bad = findings.filter(f => blocking.has(f.sev) && (f.status === "open" || f.status === "fixed"));
   add("no blocking findings", bad.length === 0, bad.length ? bad.map(f => `${f.id}[${f.sev}] ${f.status}`).join(", ") : `${findings.length} total`);
-  if ((risk === "medium" || risk === "high") && (CFG.gates?.threatModel ?? "when-medium-or-high") !== "manual") {
+  if (risk === "medium" || risk === "high") {
     const tm = path.join(it.folder, "threat-model.md");
     const ok = fs.existsSync(tm) && /\|\s*T1\s*\|/.test(fs.readFileSync(tm, "utf8")) && !/<title>/.test(fs.readFileSync(tm, "utf8"));
     add("threat model", ok, ok ? "present" : "missing or still the template");
@@ -464,8 +464,8 @@ function cmdGate(ref) {
   const receipts = fs.existsSync(rpath) ? parseReceipts(fs.readFileSync(rpath, "utf8")) : {};
   const fp = fingerprint(cwd);
   const need = ["verify", "secure"];
-  if (String(it.fm.ui) === "true" && (CFG.gates?.ui ?? "when-ui") !== "manual") need.splice(1, 0, "ui");
-  if (risk === "high" || CFG.gates?.independentReview === "always") need.push("review");
+  if (String(it.fm.ui) === "true") need.splice(1, 0, "ui");
+  if (risk === "high") need.push("review");
   for (const g of need) {
     const r = receipts[g];
     if (!r) { add(`${g} receipt`, false, "missing"); continue; }

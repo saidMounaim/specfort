@@ -14,17 +14,6 @@
   "hotFiles": [
     ".env.example"
   ],
-  "gates": {
-    "specCritic": "batch",
-    "threatModel": "when-medium-or-high",
-    "threatModeler": "when-high",
-    "verify": "always",
-    "ui": "when-ui",
-    "secure": "always",
-    "independentReview": "when-high",
-    "dependencyReview": "always",
-    "uiLint": "when-ui"
-  },
   "security": {
     "asvsLevel": 2,
     "blockingSeverities": [
@@ -38,10 +27,6 @@
   "run": {
     "maxRepairAttempts": 2,
     "stopOnOpenQuestion": true,
-    "agents": {
-      "verifier": "when-high",
-      "uiCritic": "when-medium-or-high"
-    },
     "deltaReview": true
   },
   "commands": {},

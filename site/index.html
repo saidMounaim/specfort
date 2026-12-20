@@ -174,7 +174,7 @@
       </div>
       <dl class="facts">
         <div><dt>7</dt><dd>gates before ship</dd></div>
-        <div><dt>7</dt><dd>fresh-context agents</dd></div>
+        <div><dt>1</dt><dd>session runs every check</dd></div>
         <div><dt>Any</dt><dd>stack you install</dd></div>
         <div><dt>0</dt><dd>runtime dependencies</dd></div>
       </dl>
@@ -194,10 +194,10 @@
         <p class="eyebrow" style="margin-bottom:16px">The pipeline</p>
         <h2 id="gates-h">Seven gates. No shortcuts.</h2>
       </div>
-      <p class="muted">Every gate is run by a different agent with a fresh context. None of them checks its own work, and a failed gate sends the feature back, not forward.</p>
+      <p class="muted">Every gate follows a written checklist and leaves a receipt tied to the exact code it checked. A failed gate sends the feature back, not forward.</p>
     </div>
     <ol class="track">
-      <li><div class="box"><b>Spec</b><small>EARS criteria, auth matrix, abuse cases, file fence. A fresh critic scores it.</small></div></li>
+      <li><div class="box"><b>Spec</b><small>EARS criteria, auth matrix, abuse cases, file fence. A critique scores it.</small></div></li>
       <li><div class="box"><b>Build</b><small>In its own worktree. A hook blocks edits outside the fence.</small></div></li>
       <li><div class="box"><b>Verify</b><small>Every criterion and abuse case needs evidence. Missing evidence fails.</small></div></li>
       <li><div class="box"><b>UI</b><small>Design tokens only, every state designed, no AI slop. Scored out of 12.</small></div></li>
@@ -224,7 +224,7 @@
     <div class="steps">
       <div class="step card"><code class="big">/plan</code><h3>Plan the product</h3><p class="muted">A short interview turns into a project plan and a numbered feature list with dependencies.</p><p class="you"><span>Your call</span>Approve the feature list.</p></div>
       <div class="step card"><code class="big">/spec 2 3</code><h3>Write the specs</h3><p class="muted">Several specs at once, each with acceptance criteria, security requirements, abuse cases, a UX spec and the files it may touch.</p><p class="you"><span>Your call</span>Answer open questions and approve.</p></div>
-      <div class="step card"><code class="big">/run</code><h3>Build in parallel</h3><p class="muted">Every unblocked feature gets a worktree. Fresh agents build, verify, review UI and audit security, and repair what they find.</p><p class="you"><span>Your call</span>Nothing. Come back later.</p></div>
+      <div class="step card"><code class="big">/run</code><h3>Build in parallel</h3><p class="muted">Every unblocked feature gets a worktree and its own builder agent. Your session verifies, reviews the UI, audits security and sends back what it finds.</p><p class="you"><span>Your call</span>Nothing. Come back later.</p></div>
       <div class="step card"><code class="big">/ship</code><h3>Land, one by one</h3><p class="muted">Gate check, rebase on main, re-run the proof, then merge, archive and clean up.</p><p class="you"><span>Your call</span>Say yes to each merge.</p></div>
     </div>
   </div>
@@ -293,7 +293,7 @@ Start now (parallel-safe):
     <div>
       <p class="eyebrow" style="margin-bottom:16px">The UI gate</p>
       <h2 id="ui-h">No AI slop gets through.</h2>
-      <p class="lead" style="margin:20px 0 30px">Run <code>/design system</code> once and you get two real directions to choose from. After that every screen has a UX spec with every state and the final wording, a lint rule set, and a fresh UI critic that looks at screenshots.</p>
+      <p class="lead" style="margin:20px 0 30px">Run <code>/design system</code> once and you get two real directions to choose from. After that every screen has a UX spec with every state and the final wording, a lint rule set, and a UI critique that looks at screenshots.</p>
       <div class="rules">
         <div><s>Purple gradients, gradient text</s><span>One accent, used for one thing</span></div>
         <div><s>Glass blur, <code>shadow-2xl</code> everywhere</s><span>Flat surfaces, real elevation scale</span></div>
@@ -423,7 +423,7 @@ npx specfort doctor</pre></li>
   const scenes = [
     ["init", "npx specfort init", `<span class="c">Specfort 1.0.0 — init</span>
 add       .claude/skills/spec/SKILL.md
-add       .claude/agents/security-auditor.md
+add       .claude/checks/security-auditor.md
 add       .claude/hooks/guard-bash.mjs
 add       factory/work/_template/spec.md
 merge     .gitignore

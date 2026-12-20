@@ -146,7 +146,7 @@ Only decisions that change behavior, data, security or cost. Empty = none.
 
 ---
 <!-- Filled by /spec -->
-**Spec critic:** <fresh subagent | same-session> · <n> findings: <dropped>/<fixed>/<needs you>
+**Spec critic:** same-session · <n> findings: <dropped>/<fixed>/<needs you>
 **Spec score:** <n>/10 (rubric in .claude/skills/spec/reference/rubric.md)
 **Design score:** <n>/12 or n/a (ui.md)
 **Approved by user:** <date, in chat> — set `status: approved` only after the user says so.

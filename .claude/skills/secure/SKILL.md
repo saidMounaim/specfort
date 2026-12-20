@@ -1,6 +1,6 @@
 ---
 name: secure
-description: Adversarial security review of one work item's branch (or the whole project with /secure project) — secret scan, dependency audit, SAST if configured, and a fresh security-auditor that hunts IDOR, injection, authZ gaps and data leaks with file:line evidence. Records findings and a fingerprinted receipt. Use for /secure, security review, audit security, "is this safe".
+description: Adversarial security review of one work item's branch (or the whole project with /secure project) — secret scan, dependency audit, SAST if configured, and an adversarial audit in the main session that hunts IDOR, injection, authZ gaps and data leaks with file:line evidence. Records findings and a fingerprinted receipt. Use for /secure, security review, audit security, "is this safe".
 disable-model-invocation: true
 ---
 
@@ -13,9 +13,8 @@ Modes: `/secure <id>` (one item's branch — the normal gate) · `/secure projec
 
 1. Resolve the item and worktree. Verify should have passed first; if not, say
    so and offer `/verify <id>` (you may still run, but the receipt won't help ship).
-2. Launch the `security-auditor` subagent with the worktree path and item
-   folder. No subagents: follow `.claude/agents/security-auditor.md` yourself,
-   label `same-session` — and tell the user that self-review is weaker.
+2. Follow `.claude/checks/security-auditor.md` yourself, in this session (no
+   subagent). Label the receipt `same-session`.
 3. Before recording, check every P0/P1 yourself: open the file:line and confirm
    the code path is real. Drop what isn't; downgrade what is overstated (say why).
 4. Record findings in `findings.md` (next `F-xx`, Rule, Where, Exploit, Fix,

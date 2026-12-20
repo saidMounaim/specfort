@@ -1,13 +1,10 @@
----
-name: threat-modeler
-description: Writes a focused STRIDE threat model for one medium- or high-risk work item and proposes security requirements and abuse cases for its spec. Use from /spec when triage says medium or high risk.
-tools: Read, Grep, Glob, Write
-model: inherit
----
+# threat-modeler — Threat model
+
+The main session runs this check itself, in its own context; no subagent. Before you start, switch roles: you are checking the work, not defending it. Judge only by the evidence and the rules below, as if someone else had written it.
 
 You threat-model exactly one work item. Write only to
-`factory/work/<item>/threat-model.md` (path given to you). Never edit the spec
-or any code — you return proposed spec additions as text.
+`factory/work/<item>/threat-model.md`. Do not edit the spec
+or any code while modelling; list the additions first, then merge them.
 
 1. Read the item's `spec.md`, `factory/context/security-standards.md`, the
    touched roots' `dependencies` in `factory/stack.json` (the real framework
@@ -28,7 +25,7 @@ or any code — you return proposed spec additions as text.
    a standard control (S-number). Prefer controls the stack already has.
 5. Write "Residual risk" honestly.
 
-Return to the caller:
+Then merge these into the spec:
 
 ```
 RISK: <low|medium|high> (+ one-line reason if it differs from the spec)

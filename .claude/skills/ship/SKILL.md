@@ -27,8 +27,9 @@ queue and land items one at a time.
    another feature's code.
 3. **Re-prove after rebase** — if the rebase changed anything (the fingerprint
    changed), run in the worktree: the Verify command and
-   `node scripts/factory.mjs scan`. Then re-run the `verifier` subagent quickly
-   and the `security-auditor` subagent for medium/high risk; write fresh receipts.
+   `node scripts/factory.mjs scan`. Then re-run the `.claude/checks/verifier.md` check
+   and, for medium/high risk, `.claude/checks/security-auditor.md`, both in this
+   session; write fresh receipts.
    Run `gate` again — it must be all ✓.
 4. **Squash commit message** — draft: `feat(<slug>): <title>` + 3–6 bullet lines
    of what changed + `Security: <risk>, findings: <summary>, threat model: <yes/no>`.

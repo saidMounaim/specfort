@@ -15,7 +15,7 @@ disable-model-invocation: true
    SHALL …`), the regression test as the first build step, Security section
    (triage + only the controls this change touches; a security fix always
    includes an abuse case reproducing the exploit), and 1–4 steps.
-4. Run the `spec-critic` subagent once; fold in fixes; ask the user to approve.
+4. Run `.claude/checks/spec-critic.md` once yourself (no subagent); fold in fixes; ask the user to approve.
    On yes: `node scripts/factory.mjs set fix-<slug> approved`.
 5. Offer `/run fix-<slug>` (pipeline in its own worktree) — fixes run in
    parallel with features when their fences don't overlap.
