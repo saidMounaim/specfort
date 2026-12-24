@@ -16,18 +16,15 @@
     ".env.example"
   ],
   "security": {
-    "asvsLevel": 2,
     "blockingSeverities": [
       "P0",
       "P1"
     ],
-    "secretScan": "always",
     "auditCommand": null,
     "sastCommand": null
   },
   "run": {
     "maxRepairAttempts": 2,
-    "stopOnOpenQuestion": true,
     "deltaReview": true
   },
   "commands": {},

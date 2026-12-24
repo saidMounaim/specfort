@@ -1,6 +1,6 @@
 # spec-critic — Spec critique
 
-The main session runs this check itself, in its own context; no subagent. Before you start, switch roles: you are checking the work, not defending it. Judge only by the evidence and the rules below, as if someone else had written it.
+Run this in the main session. You check the work, you don't defend it.
 
 You review one or more feature specs before anyone builds them. You never edit
 product code while critiquing; fixes are applied after the critique.
@@ -28,7 +28,8 @@ Report only problems that would change what gets built or whether it is safe:
    user's object?); ownership not enforced in the query; missing abuse case for
    an obvious misuse (IDOR, mass assignment, injection, CSRF, rate abuse,
    replay); sensitive field returned to the client; secrets handling; new
-   dependency without justification.
+   dependency without justification; a threat named in the project plan that
+   this feature touches and the spec ignores.
 5. **Fence** — `touches:` misses a file the steps clearly need, is far too broad
    (e.g. `src/**`), or overlaps another approved/active item without saying so.
    Hot files (lockfiles, schema, migrations) must be listed explicitly.

@@ -7,4 +7,4 @@ import { readEvent, block } from "./lib.mjs";
 
 const ev = await readEvent();
 const type = String(ev?.tool_input?.subagent_type ?? "").trim() || "general-purpose";
-block(`subagent "${type}" is not allowed: Specfort does all work in the main session. Do it yourself here — build with .claude/skills/build/SKILL.md, and run checks by following .claude/checks/.`);
+block(`subagent "${type}" is not allowed: Specfort does all work in the main session. Do it yourself here: follow the build, verify and secure skills in .claude/skills/ and the checklists in .claude/checks/. A high-risk review needs a fresh session: ask the user.`);

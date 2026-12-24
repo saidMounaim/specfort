@@ -1,0 +1,24 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [{ "type": "command", "command": "d=$(pwd); until [ -f \"$d/.claude/hooks/guard-bash.mjs\" ] || [ \"$d\" = / ]; do d=$(dirname \"$d\"); done; node \"$d/.claude/hooks/guard-bash.mjs\" --codex || exit 2" }]
+      },
+      {
+        "matcher": "^(Agent|Task|spawn_agent)$",
+        "hooks": [{ "type": "command", "command": "d=$(pwd); until [ -f \"$d/.claude/hooks/guard-agents.mjs\" ] || [ \"$d\" = / ]; do d=$(dirname \"$d\"); done; node \"$d/.claude/hooks/guard-agents.mjs\" --codex || exit 2" }]
+      },
+      {
+        "matcher": "^(apply_patch|Edit|Write)$",
+        "hooks": [{ "type": "command", "command": "d=$(pwd); until [ -f \"$d/.claude/hooks/guard-files.mjs\" ] || [ \"$d\" = / ]; do d=$(dirname \"$d\"); done; node \"$d/.claude/hooks/guard-files.mjs\" --codex || exit 2" }]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^(apply_patch|Edit|Write)$",
+        "hooks": [{ "type": "command", "command": "d=$(pwd); until [ -f \"$d/.claude/hooks/scan-write.mjs\" ] || [ \"$d\" = / ]; do d=$(dirname \"$d\"); done; node \"$d/.claude/hooks/scan-write.mjs\" --codex || exit 2" }]
+      }
+    ]
+  }
+}

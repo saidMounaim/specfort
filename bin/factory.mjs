@@ -31,6 +31,10 @@ const RETIRED = [
   ".claude/agents",
   // Renamed: Claude Code has built-in /ship and /run, which hide project skills of the same name.
   ".claude/skills/ship", ".claude/skills/run",
+  // Renamed to /implement and /complete.
+  ".claude/skills/forge", ".claude/skills/land",
+  // Merged into the verify, secure and review skills.
+  ".claude/checks/verifier.md", ".claude/checks/security-auditor.md", ".claude/checks/reviewer.md",
 ];
 // Seeded once: yours after install — `update` never overwrites them.
 const SEEDED = [
@@ -112,9 +116,10 @@ const AGENTS_SHIPPED = {
   "The three laws": ["f3139504a018f5d6"],
   "Proportional engineering": ["8a466c1f1e9261da"],
   "Where things live": ["346775c943c6fb78", "1b928b1411bf5d50"],
-  "Workflow": ["f4f7a6d927161e58", "3d9deb08b14f3d4a", "b8d960e77f7879ec", "457c9b0579be55e3"],
+  "Workflow": ["f4f7a6d927161e58", "3d9deb08b14f3d4a", "b8d960e77f7879ec", "457c9b0579be55e3", "7a2759e6d8744ce7"],
   "UI rule": ["443a0fca9139ca81", "c366150b8facfc07"],
   "Parallel-work rules": ["5c01015d7f7cd9ce"],
+  "Worktree rules": ["759e83ea00b053af"],
   "Stack and commands": ["e451bd61a4465edc"],
 };
 const AGENTS_RENAMED = { "Parallel-work rules": "Worktree rules" };
@@ -148,9 +153,8 @@ function migrateAgentsMd() {
   if (kept.some(([, b]) => /`builder`|builder agent|subagent/.test(b)))
     note("check", rel, color(33, "(a section you edited still mentions the builder agent or subagents — Specfort now runs everything in the main session; update it)"));
 }
-// .claude/settings.json: union permissions, append hooks that aren't there yet.
-function mergeSettings() {
-  const rel = ".claude/settings.json";
+// .claude/settings.json and .codex/hooks.json: union permissions, append hooks that aren't there yet.
+function mergeSettings(rel) {
   const ours = JSON.parse(fs.readFileSync(path.join(PKG, rel), "utf8"));
   const dest = path.join(CWD, rel);
   if (!fs.existsSync(dest)) return put(rel, JSON.stringify(ours, null, 2) + "\n");
@@ -158,8 +162,8 @@ function mergeSettings() {
   try { theirs = JSON.parse(fs.readFileSync(dest, "utf8")); }
   catch { return note("skip", rel, color(31, "(invalid JSON — fix it, then rerun)")); }
   const out = structuredClone(theirs);
-  out.permissions ??= {};
-  for (const k of ["deny", "ask", "allow"]) {
+  if (ours.permissions) out.permissions ??= {};
+  for (const k of ours.permissions ? ["deny", "ask", "allow"] : []) {
     const set = new Set([...(theirs.permissions?.[k] ?? []), ...(ours.permissions[k] ?? [])]);
     out.permissions[k] = [...set];
   }
@@ -195,7 +199,8 @@ function mergeConfig() {
   const fillMissing = (t, o) => { for (const [k, v] of Object.entries(o)) { if (!(k in t)) t[k] = v; else if (v && typeof v === "object" && !Array.isArray(v) && typeof t[k] === "object") fillMissing(t[k], v); } return t; };
   const merged = fillMissing(structuredClone(theirs), ours);
   delete merged.gates; // retired: every check now runs in the main session
-  if (merged.run) delete merged.run.agents;
+  for (const k of ["agents", "stopOnOpenQuestion"]) if (merged.run) delete merged.run[k];
+  for (const k of ["asvsLevel", "secretScan"]) if (merged.security) delete merged.security[k];
   const next = JSON.stringify(merged, null, 2) + "\n";
   if (next !== fs.readFileSync(dest, "utf8")) put(rel, next, "merge");
 }
@@ -229,15 +234,18 @@ function install(mode) {
   if (mode === "update") retire(prev);
   for (const rel of SEEDED) if (rel !== "AGENTS.md" && rel !== "factory/config.json") copy(rel, { overwrite: false });
   mergeAgentsMd(); if (mode === "update") migrateAgentsMd();
-  mergeClaudeMd(); mergeSettings(); mergeGitignore(); mergeConfig();
+  mergeClaudeMd(); mergeSettings(".claude/settings.json"); mergeSettings(".codex/hooks.json"); mergeGitignore(); mergeConfig();
   for (const d of ["factory/work", "factory/history"]) if (!DRY) fs.mkdirSync(path.join(CWD, d), { recursive: true });
 
   console.log(`\n${color(1, `Specfort ${VERSION}`)} — ${mode}${DRY ? " (dry run)" : ""}\n`);
   console.log(log.length ? log.join("\n") : "Everything is up to date.");
   if (DRY) return;
+  // Before writeManifest: sync recognizes older copies by the previous manifest.
+  const sync = spawnSync("node", ["scripts/factory.mjs", "sync"], { cwd: CWD, encoding: "utf8" });
+  if (sync.status !== 0) console.log(color(33, `Codex skills were not updated: ${(sync.stderr ?? "").trim() || "run node scripts/factory.mjs sync"}`));
+  for (const line of (sync.stdout ?? "").split("\n")) if (line.startsWith("kept ")) console.log(color(33, line));
   writeManifest();
-  spawnSync("node", ["scripts/factory.mjs", "sync"], { cwd: CWD, stdio: "ignore" });
-  console.log(`\n${color(32, "Done.")} Next, open Claude Code here and run:\n  /onboard   read your project: roots, installed tools, commands, security tooling\n  /plan      plan the product and features\n`);
+  console.log(`\n${color(32, "Done.")} Next, open Claude Code here and run:\n  /onboard   read your project: roots, installed tools, commands, security tooling\n  /plan      plan the product and features\n\nIn Codex: trust the project, then run /hooks once and trust the guards. Until then they do nothing there.\nSkills start with $ in Codex: $onboard, $plan.\n`);
 }
 
 function doctor() {
@@ -250,10 +258,13 @@ function doctor() {
   ok("Factory installed", !!m.version, m.version ? `v${m.version} (package v${VERSION})` : "run init");
   for (const f of ["AGENTS.md", "CLAUDE.md", ".claude/settings.json", "scripts/factory.mjs", "factory/config.json"])
     ok(f, fs.existsSync(path.join(CWD, f)));
-  try {
-    const s = JSON.parse(fs.readFileSync(path.join(CWD, ".claude/settings.json"), "utf8"));
-    ok("Guard hooks wired", ["guard-bash.mjs", "guard-agents.mjs"].every(h => JSON.stringify(s.hooks ?? {}).includes(h)));
-  } catch { ok("Guard hooks wired", false, "settings.json missing or invalid"); }
+  for (const [name, rel, detail] of [["Guard hooks wired", ".claude/settings.json", ""], ["Codex guard hooks wired", ".codex/hooks.json", "Codex runs them only after you trust them once with /hooks"]]) {
+    try {
+      const hooks = JSON.stringify(JSON.parse(fs.readFileSync(path.join(CWD, rel), "utf8")).hooks ?? {});
+      const wired = ["guard-bash.mjs", "guard-files.mjs", "guard-agents.mjs"].every(h => hooks.includes(h));
+      ok(name, wired, wired ? detail : "run update");
+    } catch { ok(name, false, `${rel} missing or invalid`); }
+  }
   const agents = path.join(CWD, ".claude", "agents");
   const leftover = fs.existsSync(agents) ? fs.readdirSync(agents).filter(f => f.endsWith(".md")) : [];
   ok("No subagents", !leftover.length, leftover.length ? `.claude/agents/${leftover.join(", ")} — Specfort runs everything in the main session; run update or delete them` : "");

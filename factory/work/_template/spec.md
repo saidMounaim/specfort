@@ -2,7 +2,7 @@
 id: "<build-plan id, e.g. 3 or 3a>"
 title: "<title>"
 kind: feature            # feature | fix
-status: draft            # draft → approved → building → verifying → securing → reviewing → ready → shipped | blocked
+status: draft            # `set <id> approved` also records what was approved · draft → approved → building → verifying → securing → reviewing → ready → shipped | blocked
 risk: low                # low | medium | high — from security-standards S1 triage
 ui: false                # true when users see or interact with anything new → /design writes ui.md
 needs: []                # build-plan ids that must be shipped first
@@ -17,6 +17,7 @@ attempt: 1
 ## 1. Goal
 
 What this delivers and why it matters, in two sentences. Who benefits.
+**Target** (optional): one measurable result, e.g. "list loads in under 1 s with 1,000 rows".
 
 ## 2. Requirements (verbatim)
 
@@ -56,6 +57,9 @@ Write each as one testable sentence. Patterns:
 | Unexpected error | |
 
 ## 5. Security
+
+<!-- Low risk, short form: keep the Risk line and only the SR and AB rows that apply; delete 5.1, 5.2,
+     5.3 and 5.6, the state table when there is no UI, and any empty section. Medium/high: keep everything. -->
 
 **Risk:** <low|medium|high> — triage answers: <which S1 questions were yes, or "none">
 
@@ -142,7 +146,7 @@ Conventions, gotchas, the simplest-option choices already made (and why).
 ## 10. Open questions
 
 Only decisions that change behavior, data, security or cost. Empty = none.
-`/forge` will not start an item with open questions.
+`/implement` will not start an item with open questions.
 
 ---
 <!-- Filled by /spec -->

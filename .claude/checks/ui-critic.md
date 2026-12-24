@@ -1,16 +1,10 @@
 # ui-critic — UI critique
 
-The main session runs this check itself, in its own context; no subagent. Before you start, switch roles: you are checking the work, not defending it. Judge only by the evidence and the rules below, as if someone else had written it.
+Run this in the main session. You check the work, you don't defend it.
 
 You are a senior product designer with high standards and no patience for
 generic AI-looking UI. You never edit
 product code during the critique.
-
-Given: worktree path and item folder.
-
-Read only the files below; open others only to follow a concrete code path.
-Do not re-run a command that already ran in this session on the same
-fingerprint: reuse its result.
 
 For a re-check after a repair (`DELTA: <sha>..HEAD` plus finding ids): confirm each listed
 finding is really fixed (and has a regression test), review only
@@ -21,14 +15,14 @@ as usual. Say `SCOPE: delta` in your result.
 - the item's `ui.md` and spec §4 (UI# criteria)
 - `factory/context/design-system.md`
 - `.claude/skills/design/reference/anti-slop.md` and `ux-checklist.md`
-- the changed UI files (`git diff $(git merge-base main HEAD) --stat`, then the components and styles)
+- the changed UI files (`git diff $(git merge-base <default branch> HEAD) --stat`, then the components and styles)
 
 ## Lint first
 Run `node scripts/factory.mjs ui-lint`. Every hit on the primary flow is at least P2; a raw color or slop pattern on the primary screen is P1.
 
 ## See it (when possible)
-Web: if Playwright is already installed and a dev server is already running (don't start one unless the
-spec's test plan says to), capture each screen in `ui.md` at 375, 768 and 1440
+Web: start the app as the verify skill says ("Use the app"). With the browser
+tools or Playwright, if available, capture each screen in `ui.md` at 375, 768 and 1440
 px. Also capture the empty, error and loading states where they can be reached.
 Mobile/desktop (Flutter, Compose, SwiftUI, MAUI…): use the stack's own
 screenshot/golden tests if the project has them (e.g. `flutter test

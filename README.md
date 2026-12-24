@@ -1,165 +1,87 @@
 # Specfort
 
-**Every feature passes the gate.** Spec-first, security-first software factory for Claude Code & Codex.
-
-A spec-first, **security-first**, **stack-agnostic** workflow for Claude Code
-(and Codex) that runs **several features** (each in its own Git worktree, behind
-the same gates) **all in one session, with no subagents**. Derived from [AI Blueprint](https://github.com/aiblueprinthq/ai-blueprint) (MIT).
+**Every feature passes the gate.** A spec-first, security-first workflow for
+Claude Code and Codex. You plan and approve; the agent builds each feature in its
+own Git worktree and proves it works before you merge.
 
 ```
-/plan ─▶ /spec 3 4 7 ─▶ you approve ─▶ /forge (one feature per session) ─▶ /land
-          │                            │  1. feature 3 ▸ build ▸ verify ▸ secure ─┐
-          ├ interview (≤4 questions)   │  2. feature 4 ▸ build ▸ verify ▸ secure ─┼▶ merge queue
-          ├ critique (same session)    │  3. feature 7 ▸ build ▸ verify ▸ secure ▸ review ─┘  (asks per merge)
-          └ threat model (risky)       └ one worktree + branch each, file fences, no overlaps
+/plan ─▶ /spec 3 4 7 ─▶ you approve ─▶ /implement ─▶ /complete
+                                       build ▸ verify ▸ UI ▸ secure      asks you before each merge
 ```
 
-## What's different from AI Blueprint
+Full documentation: [specfort-ai.vercel.app/docs](https://specfort-ai.vercel.app/docs)
 
-| | AI Blueprint | Specfort |
-|---|---|---|
-| Work in flight | one `current-feature.md` per checkout | a folder per item in `factory/work/`, many at once |
-| Parallelism | manual clones/worktrees | `/forge` schedules by `needs:` + `touches:` fences, creates worktrees, builds and checks each feature in the main session (no subagents), `/land` merge queue |
-| Spec | goal, steps, done-when | + EARS acceptance criteria, state table, risk triage, auth matrix, abuse cases, file fence, 10-point rubric, always-on critic |
-| Security | optional audit lens | mandatory `/secure` gate, STRIDE threat model for medium/high risk, independent review for high risk, secret scan, dependency audit |
-| UI/UX | none | `/design system` (direction, tokens, components), `ui.md` per feature (flow, wireframes, every state, final copy), anti-slop rules, a UI critique with screenshots, 12-point design score as a ship gate |
-| Guardrails | written rules | hooks that **enforce** them: no `.env`/key reads, no force-push, ask before push/merge/deploy/new deps, no edits outside an item's fence, no subagents, secret scan on every write |
-
-## Works with whatever you installed
-
-Specfort ships **no framework presets**. Scaffold with anything (`create-next-app`,
-`laravel new`, `rails new`, `cargo new`, `flutter create`, a bare `Makefile`) and
-`node scripts/factory.mjs detect` reads the project as it is:
-
-- **Roots**: every folder with a manifest (`package.json`, `pyproject.toml`,
-  `composer.json`, `Gemfile`, `go.mod`, `Cargo.toml`, `pubspec.yaml`,
-  `pom.xml`/Gradle, `*.csproj`, `mix.exs`, `Package.swift`, `deno.json`), monorepos included.
-- **Package manager**: from the lockfile that is actually there.
-- **Dependencies**: the names you installed, listed per root, so the agent
-  knows your real framework and libraries.
-- **Commands**: from your own scripts first (package.json / composer / deno
-  scripts, `Makefile`, `justfile`, `Taskfile.yml`). A tool gets a default command
-  only when it is installed (`ruff` in your deps → `ruff check .`) or ships with
-  the language (`go test`, `cargo test`, `dotnet test`). Nothing is invented.
-- **Hot files, UI files, token files**: lockfiles, manifests, root configs,
-  migration folders, and the UI file types and theme/token files present in the tree.
-
-Anything else (Zig, C++, Haskell, a custom build) works through a `Makefile` or
-`justfile` with `test`/`verify` targets, or an override in `factory/config.json`:
-
-```json
-"commands": { ".": { "verify": "make ci" }, "apps/api": { "test": "pnpm test:unit" } }
-```
-
-Core rules (security, coding, design) are stack-neutral. `/onboard` writes the
-framework-specific part into the "This project" sections of
-`coding-standards.md` and `security-standards.md`, based on what you installed.
-Guard hooks know the dependency, publish, deploy and destructive-migration
-commands of all common ecosystems.
-
-## Install into a project (one command)
+## Install
 
 ```bash
-cd my-app                     # any stack, git initialised
-npx specfort init             # install
-npx specfort doctor           # check it
-npx specfort update           # later: get new versions
+cd my-app                          # any stack, git initialised
+npx specfort@latest init           # install
+npx specfort@latest doctor         # check it
+npx specfort@latest update         # later: get new versions
 ```
 
-Specfort is on npm as [`specfort`](https://www.npmjs.com/package/specfort). `npx` always fetches the latest
-release; to pin one, add the version: `npx specfort@1.0.1 init`.
+It never overwrites your own files: an existing `CLAUDE.md`, `AGENTS.md`,
+`.claude/settings.json`, `.codex/hooks.json` or `.gitignore` is kept and added to.
+`update` refreshes skills, checks, hooks and the CLI, skips the ones you edited,
+and leaves your plans, specs and standards alone. `--dry-run` shows the changes first.
 
-Add `--dry-run` to see what would change. The installer never overwrites your
-own files:
-- **Existing `CLAUDE.md`** → it only adds the `@AGENTS.md` import.
-- **Existing `AGENTS.md`** → yours is kept; the factory rules go to
-  `factory/AGENTS.factory.md`, which your file points to.
-- **Existing `.claude/settings.json`** → permissions and hooks are merged, nothing removed.
-- **`.gitignore`** → only missing lines are appended.
-- **`update`** refreshes skills, checks, hooks, CLI and templates, but
-  never touches your plans, specs, standards, design system or config values
-  (new config keys are added). A factory file you edited is skipped unless you pass `--force`.
+Then, in Claude Code: `/onboard` → `/plan` → `/spec next 3` → approve →
+`/implement` → `/complete`. In Codex the same skills start with `$`: `$plan`.
 
-Website and docs live in `site/` (plain HTML, no build). `vercel.json` serves that folder on Vercel; every push to `main` redeploys it once the repo is connected.
-
-Works the same on a fresh scaffold (`create-next-app`, `laravel new`,
-`rails new`, `flutter create`, `django-admin startproject`, `dotnet new`…) or an
-existing codebase. Then in Claude Code: `/onboard` → `/plan` → `/design system` → `/spec next 3` → approve → `/forge` → `/land`.
+**Codex, once:** trust the project, then run `/hooks` and trust the guards. Until
+you do, they don't run there.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `/onboard` | Detect commands, set the Verify command, security tooling, hygiene |
-| `/design system` · `/design <ids>` · `/design review <id>` | Design system once; UX spec per feature; UI critique of the built screens |
-| `/plan` · `/plan overview` | Interview → project plan + dependency-aware build plan → overview |
-| `/spec 3 4 7` · `/spec next 3` | Write several specs in one session, critique + threat model, ask for approval |
-| `/forge` · `/forge <id>` · `/forge --all` · `/forge --resume` | Build the next unblocked approved item in its own worktree through every gate, then stop (`--all`: the whole batch) |
-| `/build` `/verify` `/secure` `/review` `<id>` | Run one stage for one item |
-| `/land` | Merge queue: gate → rebase → re-verify → ask → squash-merge → archive |
-| `/fix` | Bug / small change / vuln patch as a fenced item with the same gates |
-| `/secure project` | Whole-codebase security baseline |
+| `/onboard` | Reads your project: roots, real commands, security tooling |
+| `/plan` | A short interview, then the project plan and a build plan with dependencies |
+| `/design system` · `/design <ids>` | The design system once; a UX spec per feature |
+| `/spec 3 4 7` · `/spec next 3` | Writes the specs, critiques them, asks for your approval |
+| `/implement` · `<id>` · `--all` · `--resume` | Builds the next approved feature and proves it, then stops |
+| `/review <id>` | Second opinion from a fresh session; required for high risk |
+| `/complete` | Checks the gate, rebases, proves again, asks you, merges |
+| `/fix` | A bug or small change, with a short spec and the same gates |
+| `/build` `/verify` `/secure` `<id>` | One stage by itself (`/secure project`: the whole codebase) |
 | `/status` · `/explore` · `/debug` | Read-only helpers |
 
-CLI (no dependencies, Node ≥ 18): `node scripts/factory.mjs detect | ci | board | ready | new | worktree | worktree-remove | set | gate | scan | ui-lint | fingerprint | archive | sync`.
-Self-tests: `node --test scripts/test/factory.test.mjs`.
+## What makes it safe
 
-## How several features stay safe
+- **Specs you can test.** Acceptance criteria, who may do what, and abuse cases.
+  Low-risk work gets a short spec; risky work also gets a threat model.
+- **Verified by using it.** `/verify` runs your checks, starts the app, tries every
+  criterion and bad input, and says what it did not test.
+- **A gate that checks facts.** It refuses files outside the approved list,
+  uncommitted code, a spec changed after your yes, open P0/P1 findings, and
+  checks that are older than the code.
+- **Fresh eyes on risky work.** The session that built a high-risk feature can't
+  sign its review: use a new session, or let Codex review Claude's work.
+- **Guards in both tools.** No reading `.env` or keys, no force-push, no edits
+  outside the approved files. Push, deploys, new dependencies and changes to the
+  guards need your yes (Codex can't ask from a hook, so there you run them yourself).
 
-- **Dependencies**: `· needs: 1, 3` in the build plan; nothing starts before its needs ship.
-- **Fences**: each spec lists the files it may touch. `ready` never runs two items
-  whose fences overlap; a hook blocks edits outside the item's fence.
-- **Hot files** (lockfiles, schema, migrations, root config) are held by one item at a time.
-- **Fingerprinted receipts**: every gate records a hash of the branch's code;
-  any later change makes the receipt stale, and `gate` refuses to ship.
-- **Merge queue**: `/land` lands one item, rebases the rest, re-proves them.
+Guards are a safety net, not a sandbox: a script can still get around them. Keep
+permission prompts on, and protect your main branch on GitHub.
 
-## One session, no subagents
+## Several features at once
 
-Everything runs in the session you're typing in: building, every check, every
-repair. A hook blocks subagents, so nothing works in the background where you
-can't follow it.
+Each spec lists the files it may touch and what it `needs:`. Features that overlap
+wait for each other; the rest can run side by side. Open a second terminal and run
+`/implement <id>`. There are no subagents, so you can follow everything.
 
-- **One feature per session.** `/forge` takes the next feature to `ready` and
-  stops. `/land` it, `/clear`, then `/forge` again: a fresh context per feature is
-  cheaper and more accurate. `/forge --all` does the whole batch in one go.
-- **Parallel when you want it.** Open a second terminal and run `/forge <id>`
-  with another feature. Each session works in its own worktree.
-- **Worktrees** go next to the project (`../<repo>.worktrees/<item>`), or
-  wherever `git.worktreeRoot` says (`~/.specfort-worktrees/{repo}` works).
-  A new worktree gets its dependencies installed first (`git.worktreeSetup`).
-  `/land` removes it, and the folder goes with the last one.
+## Any stack
 
-## Security model
+No framework presets: `/onboard` reads your manifests, lockfiles, installed tools and
+scripts. Anything unusual works through a `Makefile`, or an override in
+`factory/config.json`:
 
-1. **Spec**: S1 risk triage → authorization matrix, entry points with input
-   schemas, concrete security requirements, abuse cases (each must get a test).
-2. **Threat model** (medium/high): STRIDE on the feature's data flow.
-3. **Build**: validate → authorize → act; owner-scoped queries; security tests last step.
-4. **Verify**: every AC/SR/AB needs evidence; missing evidence = fail.
-5. **Secure**: adversarial audit checklist + secret scan + `npm audit` (+ semgrep if configured).
-6. **Review**: code review for high risk.
-7. **Ship**: P0/P1 block; only you can accept one, in chat, on the record.
-
-Guard hooks live in `.claude/hooks/` and are wired in `.claude/settings.json`.
-They are a safety net, not a sandbox: keep normal permission prompts on.
-
-## Layout
-
+```json
+"commands": { ".": { "verify": "make ci" } }
 ```
-AGENTS.md  CLAUDE.md  NOTICE.md
-factory/
-  config.json  stack.json (generated)  project-plan.md  build-plan.md  board.md (generated)
-  context/  project-overview.md  coding-standards.md  security-standards.md  design-system.md  decisions.md
-  work/_template/  spec.md  ui.md  threat-model.md  findings.md  review.md
-  work/<id>-<slug>/        # one per item in flight (lives in its worktree while building)
-  history/                 # shipped items
-.claude/
-  settings.json            # permissions + hooks
-  hooks/                   # guard-bash, guard-files, guard-agents (blocks every subagent), scan-write
-  checks/                  # spec-critic, threat-modeler, verifier, ui-critic, security-auditor, reviewer (main session)
-  skills/                  # onboard plan design spec forge build verify secure review land fix status explore debug
-scripts/factory.mjs        # detect, ci, board, scheduler, worktrees, gate, secret scan, ui-lint
-scripts/test/              # node --test suite (detect fixtures, hooks, scanner, gate)
-.github/workflows/factory.yml
-```
+
+## This repository
+
+`site/` is the website (plain HTML, deployed from `main`). Self-tests: `npm test`.
+Derived from [AI Blueprint](https://github.com/aiblueprinthq/ai-blueprint) (MIT); see
+`NOTICE.md`.

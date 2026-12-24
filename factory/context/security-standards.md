@@ -2,7 +2,7 @@
 
 The baseline every spec, build and audit is held to. Controls are tagged with
 the OWASP ASVS 5.0 chapter they come from (V-numbers) so findings can cite them.
-`factory/config.json → security.asvsLevel` sets the target level (default 2).
+The target is level 2.
 
 A control applies only where its boundary exists in this project. "Not
 applicable" is a valid answer in a spec — but it must be stated, with a reason.
@@ -140,7 +140,7 @@ Risk decides the checks: medium/high → threat model; high → code review.
 - **P2** — defence-in-depth gap or maintainability risk worth fixing before ship.
 - **P3** — hardening idea or cleanup.
 
-P0 and P1 block `/land`. Only the user can accept a P0/P1, in chat, and the
+P0 and P1 block `/complete`. Only the user can accept a P0/P1, in chat, and the
 acceptance is recorded with their words and date in the item's `findings.md`.
 
 ## This project

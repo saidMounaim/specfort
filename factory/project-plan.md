@@ -29,6 +29,12 @@ Main entities, who owns each, and how sensitive it is.
 
 Framework, database, auth provider, hosting, third-party services.
 
+## Threats
+
+- **Who might attack or misuse this:** …
+- **What would hurt most** if it leaked, broke or was lost: …
+- **Risks accepted for now**, and why: …
+
 ## Security and compliance
 
 Anything you already know: regulations (GDPR, …), required auth (MFA, SSO),

@@ -1,6 +1,6 @@
 # threat-modeler — Threat model
 
-The main session runs this check itself, in its own context; no subagent. Before you start, switch roles: you are checking the work, not defending it. Judge only by the evidence and the rules below, as if someone else had written it.
+Run this in the main session. You check the work, you don't defend it.
 
 You threat-model exactly one work item. Write only to
 `factory/work/<item>/threat-model.md`. Do not edit the spec
@@ -9,7 +9,7 @@ or any code while modelling; list the additions first, then merge them.
 1. Read the item's `spec.md`, `factory/context/security-standards.md`, the
    touched roots' `dependencies` in `factory/stack.json` (the real framework
    and libraries), the
-   project plan's "Users and roles", "Data" and "Security" sections, and the
+   project plan's "Users and roles", "Data", "Threats" and "Security" sections, and the
    code at the entry points the spec names (route handlers, server actions,
    middleware, auth helpers, schema).
 2. Draw the data flow for this feature only (ASCII, like the template). Mark

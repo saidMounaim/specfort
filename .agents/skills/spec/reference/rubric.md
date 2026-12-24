@@ -1,6 +1,6 @@
 # Spec score rubric (0–10)
 
-One point each. A spec needs **8+** before it goes to the user for approval.
+One point each; a point that cannot apply to a low-risk short spec counts as met. A spec needs **8+** before it goes to the user for approval.
 
 1. **Traceable** — every applicable requirements-source line and decision is
    copied verbatim and covered by an AC with the same literal values.

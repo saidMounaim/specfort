@@ -199,9 +199,9 @@ section{padding-block:clamp(72px,9vw,120px)}
     </div>
   </div>
   <figure class="yard" id="yard">
-    <figcaption class="sr">Three features move through seven gates in order: spec, build, verify, UI, secure, review and land. The feature 3-projects is turned back at the secure gate because another user could read a project. It is fixed, checked again, and then lands.</figcaption>
+    <figcaption class="sr">Three features move through seven gates in order: spec, build, verify, UI, secure, review and merge. The feature 3-projects is turned back at the secure gate because another user could read a project. It is fixed, checked again, and then merged.</figcaption>
     <div class="field" aria-hidden="true">
-      <div class="names"><span>Spec</span><span>Build</span><span>Verify</span><span>UI</span><span>Secure</span><span>Review</span><span>Land</span></div>
+      <div class="names"><span>Spec</span><span>Build</span><span>Verify</span><span>UI</span><span>Secure</span><span>Review</span><span>Merge</span></div>
       <div class="lanes">
 <div class="lane"><i class="gate"></i><i class="gate"></i><i class="gate"></i><i class="gate"></i><i class="gate"></i><i class="gate"></i><i class="gate"></i><span class="tok " style="--p:4">2-profile</span></div>
 <div class="lane"><i class="gate"></i><i class="gate"></i><i class="gate"></i><i class="gate"></i><i class="gate shut"></i><i class="gate"></i><i class="gate"></i><span class="tok bad" style="--p:4">3-projects</span></div>
@@ -220,7 +220,7 @@ section{padding-block:clamp(72px,9vw,120px)}
       <p class="lead muted">Four commands make the daily loop. You make four decisions: the plan, the specs, the design direction, and each merge.</p>
     </div>
     <div class="loop" id="loop">
-      <div class="tabs" hidden><button type="button" role="tab" id="tab-plan" aria-controls="step-plan">/plan</button><button type="button" role="tab" id="tab-spec" aria-controls="step-spec">/spec</button><button type="button" role="tab" id="tab-forge" aria-controls="step-forge">/forge</button><button type="button" role="tab" id="tab-land" aria-controls="step-land">/land</button><span class="ink" aria-hidden="true"></span></div>
+      <div class="tabs" hidden><button type="button" role="tab" id="tab-plan" aria-controls="step-plan">/plan</button><button type="button" role="tab" id="tab-spec" aria-controls="step-spec">/spec</button><button type="button" role="tab" id="tab-implement" aria-controls="step-implement">/implement</button><button type="button" role="tab" id="tab-complete" aria-controls="step-complete">/complete</button><span class="ink" aria-hidden="true"></span></div>
       <div class="panels">
 <div class="panel" id="step-plan"><div class="say"><h3><code>/plan</code> Plan the product</h3><p class="muted">A short interview turns into a project plan and a numbered feature list with dependencies.</p><p class="you"><strong>Your call:</strong> Approve the feature list.</p></div><div class="term"><div class="bar">factory/build-plan.md</div><pre>- [ ] 1. <b>Auth</b> - Sign up, sign in, sign out <span class="y">· needs: none</span>
 - [ ] 2. <b>Profile</b> - Edit your own profile <span class="y">· needs: 1</span>
@@ -235,12 +235,15 @@ section{padding-block:clamp(72px,9vw,120px)}
 <span class="y">AC2</span>  IF the name is empty
      THEN THE SYSTEM SHALL save nothing
 <span class="r">AB2</span>  Another user requests it: 404, nothing leaked</pre></div></div>
-<div class="panel" id="step-forge"><div class="say"><h3><code>/forge</code> Build, then prove</h3><p class="muted">The next unblocked feature gets its own worktree. Your session builds it, verifies it, reviews the UI, audits security and repairs what it finds.</p><p class="you"><strong>Your call:</strong> Nothing. Come back later.</p></div><div class="term"><div class="bar">node scripts/factory.mjs board</div><pre>ID  Title     Status    Needs  Where
+<div class="panel" id="step-implement"><div class="say"><h3><code>/implement</code> Build, then prove</h3><p class="muted">The next unblocked feature gets its own worktree. Your session builds it, verifies it, reviews the UI, audits security and repairs what it finds.</p><p class="you"><strong>Your call:</strong> Nothing. Come back later.</p></div><div class="term"><div class="bar">node scripts/factory.mjs board</div><pre>ID  Title     Status    Needs  Where
 1   Auth      <span class="g">shipped</span>   -
 2   Profile   approved  1      main
 3   Projects  <span class="a">building</span>  1      ../invoicely.worktrees/3-projects
 4   Invoices  approved  1      main</pre></div></div>
-<div class="panel" id="step-land"><div class="say"><h3><code>/land</code> Land, one by one</h3><p class="muted">Gate check, rebase on main, re-run the proof, then merge, archive and clean up.</p><p class="you"><strong>Your call:</strong> Say yes to each merge.</p></div><div class="term"><div class="bar">node scripts/factory.mjs gate 1</div><pre><span class="g">✓</span> build steps done       4/4
+<div class="panel" id="step-complete"><div class="say"><h3><code>/complete</code> Merge, one by one</h3><p class="muted">Gate check, rebase on main, re-run the proof, then merge, archive and clean up.</p><p class="you"><strong>Your call:</strong> Say yes to each merge.</p></div><div class="term"><div class="bar">node scripts/factory.mjs gate 1</div><pre><span class="g">✓</span> build steps done       4/4
+<span class="g">✓</span> approved spec          unchanged since approval
+<span class="g">✓</span> inside the fence       9 files
+<span class="g">✓</span> all code committed     yes
 <span class="g">✓</span> no open questions      none
 <span class="g">✓</span> no blocking findings   2 total
 <span class="g">✓</span> threat model           present
@@ -270,7 +273,7 @@ section{padding-block:clamp(72px,9vw,120px)}
     <div><dt>Dependencies</dt><dd>A feature marked <code>needs: 1</code> can't start before feature 1 has shipped.</dd></div>
     <div><dt>File fences</dt><dd>In Claude Code, a hook blocks any edit outside the feature's own list.</dd></div>
     <div><dt>Hot files</dt><dd>Lockfiles, schema, migrations and root config are held by one feature at a time.</dd></div>
-    <div><dt>Merge queue</dt><dd><code>/land</code> rebases each feature onto the new main and re-runs its checks. A conflict blocks it.</dd></div>
+    <div><dt>Merge queue</dt><dd><code>/complete</code> rebases each feature onto the new main and re-runs its checks. A conflict blocks it.</dd></div>
   </dl>
 </section>
 
@@ -283,7 +286,7 @@ section{padding-block:clamp(72px,9vw,120px)}
     <div class="rules">
 <div class="no"><h3>Blocked</h3><ul><li>Read <code>.env</code>, keys or signing files</li><li>Force-push, or skip hooks with <code>--no-verify</code></li><li>Run <code>curl … | sh</code> or dump environment variables</li><li>Run <code>migrate:fresh</code>, <code>db:drop</code> or <code>DROP TABLE</code></li></ul></div>
 <div class="ask"><h3>Asks you</h3><ul><li>Push, merge or commit to <code>main</code></li><li>Add a dependency, in any ecosystem</li><li>Deploy, publish or submit to an app store</li><li>Edit settings, hooks, CI or policy</li></ul></div>
-<div class="yes"><h3>Checked before landing</h3><ul><li>No open P0 or P1 finding</li><li>Secret scan clean, dependency audit passed</li><li>Every receipt matches the current code</li></ul></div>
+<div class="yes"><h3>Checked before merging</h3><ul><li>No open P0 or P1 finding</li><li>Secret scan clean, dependency audit passed</li><li>Every receipt matches the current code</li><li>Nothing outside the approved files, nothing uncommitted</li></ul></div>
     </div>
     <p class="stale"><strong>Change one line after a check and its receipt goes stale.</strong> <span class="muted">The gate refuses until that check runs again.</span></p>
   </div>
@@ -368,8 +371,8 @@ npx specfort doctor</pre></div></li>
 <details><summary>Is it heavy for small changes?</summary><p>For a bug or a small change, <code>/fix</code> writes a short fenced spec and runs the same gates. The full flow pays off on real features; for a one-line typo, just edit it.</p></details>
 <details><summary>Does it work on an existing codebase?</summary><p>Yes. <code>/onboard</code> maps your routes, auth and data models, and <code>/secure project</code> gives you a security baseline you can turn into fixes.</p></details>
 <details><summary>Can it merge or deploy by itself?</summary><p>No. Merging to main, pushing, deploying, publishing and adding dependencies always need your yes. Config files and specs can't grant that permission.</p></details>
-<details><summary>What happens when two features need the same file?</summary><p>They don't run at the same time. The second waits until the first ships, then it's rebased and re-checked before it lands.</p></details>
-<details><summary>Are the hooks a sandbox?</summary><p>They're a safety net, not a sandbox. They block the common dangerous commands and enforce fences in Claude Code. In Codex, use its own sandbox and approval settings; the gate still checks everything before ship.</p></details>
+<details><summary>What happens when two features need the same file?</summary><p>They don't run at the same time. The second waits until the first ships, then it's rebased and re-checked before it merges.</p></details>
+<details><summary>Are the hooks a sandbox?</summary><p>They're a safety net, not a sandbox. They block the common dangerous commands and enforce fences in Claude Code and, once you trust them with <code>/hooks</code>, in Codex. Keep permission prompts or the Codex sandbox on; the gate checks the result again before each merge.</p></details>
 <details><summary>Where does it come from?</summary><p>Specfort is derived from <a href="https://github.com/aiblueprinthq/ai-blueprint">AI Blueprint</a> (MIT) and adds parallel work, security gates, the UI gate and stack-free detection.</p></details>
     </div>
   </div>
@@ -409,11 +412,11 @@ npx specfort doctor</pre></div></li>
     [1, "checks run again on the new code"],
     [0, "low risk, no extra review needed"],
     [1, "design score 10/12"],
-    [0, "you said yes, landed on main"],
+    [0, "you said yes, merged into main"],
     [1, "F-01 closed, no open P0 or P1 finding"],
     [2, "slot free, built with its regression test"],
     [1, "low risk, no extra review needed"],
-    [1, "rebased, checked again, landed after your yes"],
+    [1, "rebased, checked again, merged after your yes"],
   ];
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   let pos = [...STILL], stopped = false, seen = false, wake = [];

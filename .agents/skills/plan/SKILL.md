@@ -15,7 +15,9 @@ user approves the text.
    source if one is named. If they are already filled in, skip to "overview".
 2. Interview in at most 3 AskUserQuestion rounds (≤4 questions each): product
    and users; roles and what each may do; main data and its sensitivity;
-   stack and hosting; known security/compliance needs; the first release's features.
+   stack and hosting; the first release's features; and three security
+   questions: who might attack or misuse this, what would hurt most if it leaked,
+   broke or was lost, and which risks they accept for now. Every spec uses the answers.
 3. Draft both files. The build plan must:
    - use the exact line format in the file header (`· needs:`),
    - slice features vertically (each one is a usable slice, not a layer),

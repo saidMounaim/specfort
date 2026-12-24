@@ -9,6 +9,7 @@
   "files": [
     "bin/",
     ".claude/",
+    ".codex/hooks.json",
     ".github/workflows/factory.yml",
     "scripts/",
     "factory/",

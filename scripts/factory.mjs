@@ -6,10 +6,10 @@
 //   ready [--json]            Approved items that can start now, as a parallel-safe batch
 //   worktree <item>           Create the item's worktree + branch, move its folder in, list setup commands
 //   worktree-remove <item>    Remove a clean worktree (never forces)
-//   set <item> <status>       Change an item's status in its spec front matter
+//   set <item> <status>       Change an item's status; "approved" also records what was approved
 //   fingerprint [--base b]    Hash of everything this branch changes vs the default branch
 //   scan [paths…] [--staged]  Secret scan (tracked + untracked files by default)
-//   gate <item>               Mechanical ship check (steps, questions, findings, receipts)
+//   gate <item>               Mechanical check before merging (approval, fence, commits, steps, findings, receipts)
 //   archive <item>            Move a shipped item to factory/history and tick the build plan
 //   sync                      Mirror .claude/skills → .agents/skills for Codex & co.
 //   detect [--apply] [--json] Read the project (roots, lockfiles, installed deps, scripts) → factory/stack.json
@@ -87,6 +87,22 @@ function setFrontMatterField(text, key, value) {
   const re = new RegExp(`^(${key}:\\s*)([^\\n#]*?)(\\s+#.*)?$`, "m");
   if (!re.test(text.split(/\n---/)[0] + "\n")) die(`front matter has no "${key}" field`);
   return text.replace(re, (_, a, _b, c) => `${a}${value}${c ?? ""}`);
+}
+
+// What the user approves: the front matter that decides scope and risk, and the spec's text.
+// Not part of it: status, ticked steps, build notes, open questions and the footer.
+function contractHash(text) {
+  const { body, raw } = parseFrontMatter(text.replace(/\r\n/g, "\n"));
+  const front = raw.split("\n").filter(l => !/^(status|approved|attempt):/.test(l)).join("\n");
+  const sections = body.replace(/\n---[ \t]*\n(?![\s\S]*\n## )[\s\S]*$/, "\n").split(/^(?=## )/m)
+    .filter(p => !/^##\s*\d*\.?\s*(Notes for the build|Open questions)/i.test(p));
+  const plain = sections.join("").replace(/^(\s*-\s+)\[[xX]\]/gm, "$1[ ]").replace(/\s+/g, " ").trim();
+  return createHash("sha256").update(front + plain).digest("hex").slice(0, 16);
+}
+// "" when the spec is still the one the user approved, else the reason.
+function approvalProblem(it) {
+  if (!it.fm.approved) return "no approval recorded: ask the user, then run set <id> approved";
+  return it.fm.approved === contractHash(it.text) ? "" : "changed after it was approved: show the user what changed, then run set <id> approved";
 }
 
 // ---------- build plan ----------
@@ -265,7 +281,8 @@ function cmdNew(id) {
   console.log(path.relative(ROOT, dest));
 }
 
-function computeReady() {
+// With `only`, that item is judged by itself against what is in flight, not after lower ids.
+function computeReady(only) {
   const plan = readBuildPlan();
   const shipped = new Set(plan.filter(p => p.done).map(p => p.id));
   const items = allItems();
@@ -275,13 +292,15 @@ function computeReady() {
   const slots = Math.max(0, max - active.length);
   const held = active.map(i => ({ name: i.name, touches: i.fm.touches ?? [] }));
   const batch = [], skipped = [];
-  const candidates = items.filter(i => i.fm.status === "approved")
+  const candidates = items.filter(i => i.fm.status === "approved" && (!only || i.name === only))
     .sort((a, b) => String(a.fm.id).localeCompare(String(b.fm.id), undefined, { numeric: true }));
   for (const it of candidates) {
     const why = [];
     const unmet = (it.fm.needs ?? []).filter(n => !shipped.has(String(n)));
     if (unmet.length) why.push(`waiting for ${unmet.join(", ")}`);
     if (openQuestions(it.body).length) why.push("has open questions");
+    const unapproved = approvalProblem(it);
+    if (unapproved) why.push(unapproved);
     const touches = it.fm.touches ?? [];
     if (!touches.length || touches.some(t => t.includes("<") || t === "src/example/**")) why.push("touches: not filled in");
     for (const h of held) {
@@ -326,6 +345,8 @@ function cmdWorktree(ref) {
   const it = findItem(ref);
   if (it.location !== "main") die(`${it.name} already lives in worktree ${it.location}`);
   if (it.fm.status !== "approved") die(`${it.name} is "${it.fm.status}" — only approved specs get a worktree`);
+  const { skipped } = computeReady(it.name);
+  if (skipped.length) die(`${it.name} cannot start: ${skipped[0].why.join("; ")}`);
   const branch = it.fm.branch;
   if (!branch || branch.includes("<")) die("spec has no branch");
   if (tryGit(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`])) die(`branch ${branch} already exists — resume it or bump attempt`);
@@ -366,7 +387,12 @@ function cmdWorktreeRemove(ref) {
 function cmdSet(ref, status) {
   if (!STATUSES.includes(status)) die(`status must be one of: ${STATUSES.join(", ")}`);
   const it = findItem(ref);
-  fs.writeFileSync(it.specPath, setFrontMatterField(it.text, "status", status));
+  let text = it.text;
+  if (status === "approved") { // the gate compares the spec with this hash
+    if (!/^approved:/m.test(parseFrontMatter(text).raw)) text = text.replace(/^(status:.*)$/m, "$1\napproved: \"\"");
+    text = setFrontMatterField(text, "approved", `"${contractHash(text)}"`);
+  }
+  fs.writeFileSync(it.specPath, setFrontMatterField(text, "status", status));
   console.log(`${it.name}: ${it.fm.status} → ${status}`);
 }
 
@@ -454,10 +480,21 @@ export function parseReceipts(text) {
     const m = section.match(/^##\s+(spec|verify|ui|secure|review|threat)\s+—\s+(pass|fail|changes-requested)/i);
     if (!m) continue;
     const fp = section.match(/Fingerprint:\s*`?([0-9a-f]{8,})`?/i);
-    out[m[1].toLowerCase()] = { result: m[2].toLowerCase(), fingerprint: fp?.[1] ?? null };
+    const by = section.match(/Reviewer:\s*`?([\w.-]+)/i);
+    out[m[1].toLowerCase()] = { result: m[2].toLowerCase(), fingerprint: fp?.[1] ?? null, reviewer: by?.[1].toLowerCase() ?? null };
   }
   return out;
 }
+const nulList = (args, cwd) => git([...args, "-z"], { cwd }).split("\0").filter(Boolean);
+// Files the branch adds, changes, deletes or moves, and those not committed yet. The item's own paperwork is not code.
+function branchFiles(it, cwd) {
+  const own = f => f.startsWith(`factory/work/${it.name}/`) || f === "factory/board.md";
+  const base = tryGit(["merge-base", DEFAULT_BRANCH, "HEAD"], { cwd }) ?? DEFAULT_BRANCH;
+  const uncommitted = [...new Set([...nulList(["diff", "HEAD", "--name-only", "--no-renames"], cwd), ...nulList(["ls-files", "--others", "--exclude-standard"], cwd)])];
+  const all = new Set([...nulList(["diff", base, "--name-only", "--no-renames"], cwd), ...nulList(["diff", base, "HEAD", "--name-only", "--no-renames"], cwd), ...uncommitted]);
+  return { all: [...all].filter(f => !own(f)), uncommitted: uncommitted.filter(f => !own(f)) };
+}
+const few = list => list.slice(0, 5).join(", ") + (list.length > 5 ? ` and ${list.length - 5} more` : "");
 function cmdGate(ref) {
   const it = findItem(ref);
   const cwd = it.location === "main" ? ROOT : it.location;
@@ -466,6 +503,13 @@ function cmdGate(ref) {
   const risk = it.fm.risk ?? "low";
   const s = steps(it.body);
   add("build steps done", s.total > 0 && s.done === s.total, `${s.done}/${s.total}`);
+  const unapproved = approvalProblem(it);
+  add("approved spec", !unapproved, unapproved || "unchanged since approval");
+  const files = branchFiles(it, cwd);
+  const fence = (it.fm.touches ?? []).map(t => globRe(t.replace(/^\.\//, "")));
+  const outside = files.all.filter(f => !fence.some(re => re.test(f)));
+  add("inside the fence", !outside.length, outside.length ? `outside touches: ${few(outside)}` : `${files.all.length} files`);
+  add("all code committed", !files.uncommitted.length, files.uncommitted.length ? `not committed: ${few(files.uncommitted)}` : "yes");
   const q = openQuestions(it.body);
   add("no open questions", q.length === 0, q.length ? `${q.length} open` : "none");
   const blocking = new Set(CFG.security?.blockingSeverities ?? ["P0", "P1"]);
@@ -494,6 +538,8 @@ function cmdGate(ref) {
     const r = receipts[g];
     if (!r) { add(`${g} receipt`, false, "missing"); continue; }
     if (r.result !== "pass") { add(`${g} receipt`, false, r.result); continue; }
+    // The session that built a high-risk item may not approve it.
+    if (g === "review" && !["fresh-session", "codex", "claude"].includes(r.reviewer)) { add("review receipt", false, `signed ${r.reviewer ?? "by nobody"}: run /review ${it.fm.id} in a fresh session or the other tool`); continue; }
     add(`${g} receipt`, r.fingerprint === fp, r.fingerprint === fp ? `current (${fp})` : `stale: ${r.fingerprint} ≠ ${fp}`);
   }
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name.padEnd(22)} ${c.detail}`);
@@ -525,10 +571,53 @@ function cmdSync() {
   const src = path.join(ROOT, ".claude", "skills");
   const dst = path.join(ROOT, ".agents", "skills");
   if (!fs.existsSync(src)) die(".claude/skills not found");
-  fs.rmSync(dst, { recursive: true, force: true });
-  fs.mkdirSync(path.dirname(dst), { recursive: true });
-  fs.cpSync(src, dst, { recursive: true });
-  console.log(`mirrored ${fs.readdirSync(src).length} skills to .agents/skills`);
+  if (fs.existsSync(dst) && fs.realpathSync(dst) === fs.realpathSync(src)) return console.log(".agents/skills links to .claude/skills: nothing to copy");
+  const POLICY = "policy:\n  allow_implicit_invocation: false\n"; // Codex's switch for "only the user may start this skill"
+  const list = (dir) => fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.name !== ".DS_Store")
+    .flatMap(e => e.isDirectory() ? list(path.join(dir, e.name)).map(f => `${e.name}/${f}`) : [e.name]);
+  const hash = (data) => createHash("sha256").update(data).digest("hex").slice(0, 16);
+  const text = (p) => readText(p).replace(/\r\n/g, "\n");
+  // A folder is ours when every file in it is as `sync` wrote it (recorded here), as the installer
+  // shipped it (its manifest, for copies made before the record existed), or the same as the source now.
+  // Anything else may be the user's own Codex skill: a matching name proves nothing.
+  const recordPath = path.join(ROOT, ".agents", ".specfort-skills.json");
+  const record = readJson(recordPath) ?? {}, next = {};
+  const shipped = Object.fromEntries(Object.entries(readJson(F(".factory-manifest.json"))?.files ?? {}).map(([f, h]) => [f.replace(/\\/g, "/"), h]));
+  const ours = (name) => {
+    const dir = path.join(dst, name);
+    if (!fs.lstatSync(dir).isDirectory()) return false; // a file or a link
+    return list(dir).every((f) => {
+      const p = path.join(dir, f), rel = `${name}/${f}`;
+      if (!fs.lstatSync(p).isFile()) return false;
+      const now = text(p), source = path.join(src, rel);
+      return record[rel] === hash(now) || [hash(now), hash(fs.readFileSync(p))].includes(shipped[`.claude/skills/${rel}`])
+        || (fs.existsSync(source) && text(source) === now) || (f === "agents/openai.yaml" && now === POLICY);
+    });
+  };
+  fs.mkdirSync(dst, { recursive: true });
+  const names = fs.readdirSync(src).filter(n => fs.statSync(path.join(src, n)).isDirectory()), kept = [];
+  const there = fs.readdirSync(dst);
+  for (const name of names) {
+    const to = path.join(dst, name);
+    if (there.includes(name) && !ours(name)) {
+      kept.push(name);
+      for (const f of Object.keys(record)) if (f.startsWith(`${name}/`)) next[f] = record[f];
+      continue;
+    }
+    fs.rmSync(to, { recursive: true, force: true });
+    fs.cpSync(path.join(src, name), to, { recursive: true, dereference: true });
+    const policy = path.join(to, "agents", "openai.yaml");
+    if (!fs.existsSync(policy) && /^disable-model-invocation:\s*true\s*$/m.test(parseFrontMatter(readText(to, "SKILL.md")).raw)) {
+      fs.mkdirSync(path.dirname(policy), { recursive: true });
+      fs.writeFileSync(policy, POLICY);
+    }
+    for (const f of list(to)) next[`${name}/${f}`] = hash(text(path.join(to, f)));
+  }
+  // Copies of skills that were renamed or removed.
+  for (const name of there) if (!names.includes(name) && ours(name) && list(path.join(dst, name)).length) fs.rmSync(path.join(dst, name), { recursive: true });
+  fs.writeFileSync(recordPath, JSON.stringify(next, null, 2) + "\n");
+  console.log(`mirrored ${names.length - kept.length} skills to .agents/skills`);
+  for (const n of kept) console.log(`kept .agents/skills/${n}: it is yours, or you changed it. Codex uses it instead of Specfort's ${n} skill. To get Specfort's, rename or delete it, then run: node scripts/factory.mjs sync`);
 }
 
 

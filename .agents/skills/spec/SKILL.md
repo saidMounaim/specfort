@@ -23,7 +23,7 @@ propose one build-plan line with `· needs:` and wait for the user's yes.
 
 ## 2. Load the shared packet once (main session)
 
-In one batch: `factory/project-plan.md` (roles, data, security sections, and the
+In one batch: `factory/project-plan.md` (roles, data, threats, security, and the
 `**Requirements source:**` line), `factory/context/project-overview.md` passages
 for the targets, `factory/context/decisions.md`, the requirements source (whole
 if < 20 KB, otherwise headings + every section naming a target + every section
@@ -51,13 +51,20 @@ file, name, column or route.
 For each target run `node scripts/factory.mjs new <id>` to create the folder,
 then write its spec.
 
-Drafting rules (every section of the template is mandatory unless marked optional):
+**Length follows risk.** Low risk: the short form (the template says which
+sections to delete). Medium and high: every section. Say each thing once, and
+cut any line that would not change what gets built or tested.
+
+Drafting rules:
 
 - **Requirements** — copy applicable source lines and decisions word for word,
   with their location. Each must be covered by an AC using the same literal values.
 - **Acceptance criteria** — EARS sentences with IDs. Every AC is observable and
   names how it is verified. Fill the state-coverage table for every UI surface.
-- **Security** — run S1 triage and set `risk:`. Fill 5.1–5.5 from real code:
+- **Target** (optional): one number that proves the goal, only if the user gave
+  one or agreed to it. Verify measures it.
+- **Security** — run S1 triage and set `risk:`. Use the project plan's threats:
+  who would attack this and what would hurt most. Fill 5.1–5.5 from real code:
   list every entry point the feature adds or changes, its auth and input schema;
   the authorization matrix must include "other user" for every owned object;
   write the ownership rule as the actual query shape. Make each applicable
@@ -130,7 +137,9 @@ important first). Then ask in one AskUserQuestion (multiSelect) which specs to
 approve. Never approve on the user's behalf.
 
 On approval (in chat, by the user): `node scripts/factory.mjs set <id> approved`
-and add the date to the footer's "Approved by user" line. Then suggest `/forge`.
+and add the date to the footer's "Approved by user" line. `set approved` records exactly what was
+approved: any later change to the goal, criteria, security, design or fence needs
+a new yes. Then suggest `/implement`.
 
 If the user answers open questions instead, record them in decisions.md, update
 the spec(s), clear the questions, and ask for approval again.

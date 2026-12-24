@@ -279,6 +279,16 @@ describe("guard-bash: push or force-push", () => {
       assert.equal(guard(c), "ask");
       assert.ok(Date.now() - start < 2000, `took ${Date.now() - start} ms`);
     }
+    for (const c of ["'" + "git ".repeat(50000), "'" + "rm a ".repeat(50000), "echo x > " + "a/".repeat(50000),
+      // wildcards: many choices, many stars, many words
+      ...["{,}", "{a,}", "{a,b}", "{a,{b,c}}", "*a", "?", "[a", "{", "{a,b"].flatMap((w) => [`rm .e${w.repeat(60)}x`, `rm ${w.repeat(1300)}`, `rm ${w.repeat(30000)}`]),
+      "rm " + Array.from({ length: 20000 }, (_, i) => `*a*${i}*`).join(" "), "cd a; ".repeat(15) + "rm " + Array.from({ length: 9000 }, (_, i) => `{*a,b}*${i}`).join(" "),
+      // many folders, big letter sets and 64 choices each
+      "cd a; ".repeat(18) + "rm " + `[${"b".repeat(3800)}]${"{a,b}".repeat(6)} `.repeat(48)]) {
+      const start = Date.now();
+      guard(c);
+      assert.ok(Date.now() - start < 2000, `${c.slice(0, 12)}… took ${Date.now() - start} ms`);
+    }
   });
 });
 describe("guard-files", () => {
@@ -289,6 +299,257 @@ describe("guard-files", () => {
   test("allow .env.example", () => assert.equal(runHook("guard-files.mjs", ev("Read", ".env.example")), "allow"));
   test("ask before editing guardrails", () => assert.equal(runHook("guard-files.mjs", ev("Edit", ".claude/settings.json")), "ask"));
   test("allow normal source edit", () => assert.equal(runHook("guard-files.mjs", ev("Edit", "src/app.ts")), "allow"));
+  test("ask before editing a guardrail spelled in another case (same file on macOS and Windows)", () => assert.equal(runHook("guard-files.mjs", ev("Edit", ".Claude/Settings.json")), "ask"));
+});
+
+// The nearest factory/config.json used to decide what counts as a guard file, so planting one switched the guard off (F-25).
+test("a second factory/config.json does not hide guard files or the fence", () => {
+  const d = write(tmp("nested"), { "factory/config.json": JSON.stringify({ git: { defaultBranch: "production" } }), "factory/work/1-x/spec.md": '---\nstatus: building\ntouches:\n  - "src/**"\n---\n' });
+  const outer = write(tmp("outer"), { "factory/config.json": "{}", "factory/work/.keep": "", ".codex/worktrees/app/factory/config.json": "{}", ".codex/worktrees/app/factory/work/.keep": "" });
+  for (const p of [".claude", "factory", ".codex", ".github", "lib"]) write(d, { [`${p}/factory/config.json`]: "{}" });
+  const edit = (root, f, ...flags) => {
+    const calls = [{ tool_name: "Edit", tool_input: { file_path: path.join(root, f) } }, { tool_name: "apply_patch", tool_input: { command: `*** Begin Patch\n*** Delete File: ${f}\n*** End Patch` } }];
+    const got = calls.map((c) => spawnSync("node", [path.join(HOOKS, "guard-files.mjs"), ...flags], { input: JSON.stringify({ ...c, cwd: root }), encoding: "utf8" })).map((r) => r.status === 2 ? "block" : r.stdout.includes('"ask"') ? "ask" : "allow");
+    assert.equal(got[0], got[1], f);
+    return got[0];
+  };
+  for (const f of [".claude/settings.json", ".claude/hooks/guard-bash.mjs", "factory/config.json", "factory/context/security-standards.md", ".codex/hooks.json", ".github/workflows/factory.yml"]) {
+    assert.equal(edit(d, f), "ask", f);
+    assert.equal(edit(d, f, "--codex"), "block", f);
+  }
+  assert.equal(edit(d, "lib/a.ts"), "block", "the fence of the real project still counts");
+  assert.equal(edit(d, "src/a.ts"), "allow");
+  // the shell guard, also when the session sits in the folder with the planted file
+  const run = (command, cwd) => runHook("guard-bash.mjs", { tool_input: { command }, cwd });
+  for (const c of ["rm settings.json", "rm sett*.json", "cd hooks && rm lib.mjs", `rm ${d}/.claude/settings.json`, `rm ${d}/.claude/sett*.json`]) assert.equal(run(c, path.join(d, ".claude")), "ask", c);
+  assert.equal(run("rm config.json", path.join(d, "factory")), "ask");
+  assert.equal(run("git switch production && git commit -m x", path.join(d, "lib")), "ask");
+  // a real worktree inside another project is its own project
+  const app = path.join(outer, ".codex", "worktrees", "app");
+  assert.equal(edit(app, "src/a.ts"), "allow");
+  assert.equal(edit(app, "AGENTS.md"), "ask");
+  assert.equal(run("echo x > src/a.ts", app), "allow");
+});
+
+// The hook must not depend on the CLI (a broken config would switch it off), so each has a copy of this function.
+test("the edit hook and the gate read the fence the same way", async () => {
+  const body = (f) => fs.readFileSync(f, "utf8").match(/function globRe\(g\) \{\n[\s\S]*?\n\}/)?.[0];
+  assert.ok(body(CLI));
+  assert.equal(body(path.join(HOOKS, "lib.mjs")), body(CLI));
+  const d = write(tmp("glob"), { "factory/config.json": "{}", "factory/work/1-x/spec.md": '---\nstatus: building\ntouches:\n  - "**/auth.ts"\n  - "./lib/**/x.ts"\n  - "app/[id]/**"\n---\n' });
+  for (const [f, want] of [["src/auth.ts", "allow"], ["auth.ts", "allow"], ["src/xauth.ts", "block"], ["lib/x.ts", "allow"], ["lib/a/b/x.ts", "allow"], ["lib/yx.ts", "block"], ["app/[id]/page.tsx", "allow"], ["app/i/page.tsx", "block"]])
+    assert.equal(runHook("guard-files.mjs", { tool_name: "Edit", tool_input: { file_path: path.join(d, f) }, cwd: d }), want, f);
+});
+
+// Shell commands that write to guard files or secrets. Text only: nothing runs them.
+describe("guard-bash: shell writes", () => {
+  const d = write(tmp("shell"), { "factory/config.json": "{}" });
+  const cases = {
+    ask: ["echo '{}' > .claude/settings.json", "echo x >> AGENTS.md", "cat <<E >.codex/hooks.json\n{}\nE", "echo x | tee -a .claude/hooks/lib.mjs", "sed -i '' 's/a/b/' .claude/hooks/guard-bash.mjs",
+      "perl -pi -e 's/a/b/' factory/config.json", "cp /tmp/x .claude/settings.json", "mv .claude/settings.json /tmp/x", "rm -r .claude/hooks", "rm -rf .claude", "bash -c 'echo x > .claude/settings.json'",
+      "cd ../other && echo x > .claude/settings.json", "git checkout HEAD~1 -- .claude/hooks/lib.mjs", "git -C . restore .claude/settings.json", "echo x >| factory/context/security-standards.md", "dd if=/dev/null of=.claude/settings.json",
+      "echo x > .claude/../.claude/settings.json", "truncate -s 0 .codex/hooks.json",
+      // the folder comes from cd, an option, find or a whole-tree checkout
+      "cd .claude/hooks && rm guard-bash.mjs", "cd .claude && echo x > settings.json", "cd .claude; cd hooks; rm lib.mjs", "(cd .github/workflows && sed -i '' 's/a/b/' ci.yml)", "cd factory && tee config.json < x",
+      "cp -t .claude/hooks x.mjs", "mv -t.claude/hooks x.mjs", "cp --target-directory=.claude/hooks x.mjs", "install --target-directory .codex hooks.json",
+      "find .claude/hooks -delete", "find . -path './.claude/hooks/*' -delete", "find .claude/hooks -type f -exec rm {} +", "find .claude -name '*.mjs' -exec sed -i '' 's/a/b/' {} \\;",
+      "git checkout .", "git checkout HEAD~3 -- .", "git checkout HEAD -- ./", "git -C . checkout main -- :/", "git restore --source=HEAD~2 .", "echo 'open > .claude/settings.json"],
+    block: ["echo KEY=1 > .env", "echo KEY=1 >> .env.local", "printf x | tee .env", "mv .env.example .env", "rm .env", "echo x > config/master.key", "git commit -m x && rm .env", "echo \"it's\" 'open; rm .env"],
+    allow: ["cat .claude/settings.json", "cat .claude/settings.json > copy.json", "cp .claude/settings.json copy.json", "grep -r x .claude/hooks 2>/dev/null", "echo x > src/app.ts", "sed -i '' 's/a/b/' src/a.ts",
+      "rm -rf dist", "cat AGENTS.md | wc -l", "diff AGENTS.md b.md > out.txt", "git checkout feature/x", "echo x > .env.example", "node scripts/factory.mjs set 1 building", "sed -n 1,5p .claude/hooks/lib.mjs",
+      "git commit -m \"docs: say a -> AGENTS.md\"", "git commit -m \"docs: rm .claude/hooks from the list\"",
+      "cd src && echo x > settings.json", "cd .claude/hooks && cat lib.mjs", "cd .claude/hooks && ls 2>&1", "cd .claude && cp settings.json /tmp/copy.json", "find . -name '*.tmp' -delete", "find .claude/hooks -name '*.mjs' -exec grep x {} +", "cp -t src a.ts", "rsync -t a.ts src/", "git checkout -b feature/x", "git add .", "cat > notes.md <<'E'\nDon't edit AGENTS.md; use git or sed.\nE"],
+  };
+  for (const [want, cmds] of Object.entries(cases))
+    for (const c of cmds) test(`${want}: ${JSON.stringify(c)}`, () => assert.equal(runHook("guard-bash.mjs", { tool_input: { command: c }, cwd: d }), want));
+  test("the folder the session is in counts, folders above the project do not", () => {
+    const run = (command, cwd) => runHook("guard-bash.mjs", { tool_input: { command }, cwd });
+    write(d, { ".claude/hooks/lib.mjs": "x" });
+    assert.equal(run("rm lib.mjs", path.join(d, ".claude", "hooks")), "ask");
+    const inside = path.join(write(tmp("above"), { ".codex/worktrees/app/factory/config.json": "{}" }), ".codex", "worktrees", "app"); // where Codex keeps worktrees
+    assert.equal(run("echo x > src/a.ts", inside), "allow");
+    assert.equal(run(`echo x > ${inside}/src/a.ts`, inside), "allow");
+    assert.equal(run(`cd ${inside} && echo x > src/a.ts`, inside), "allow");
+    assert.equal(run(`cd ${inside} && echo x > .claude/settings.json`, inside), "ask");
+  });
+});
+
+// Text only: nothing runs these commands.
+describe("guard-bash: default branch, dependencies, secrets, wildcards", () => {
+  const run = (command, cwd, ...flags) => {
+    const r = spawnSync("node", [path.join(HOOKS, "guard-bash.mjs"), ...flags], { input: JSON.stringify({ tool_input: { command }, cwd }), encoding: "utf8", timeout: 5000 });
+    return r.error ? "no answer" : r.status === 2 ? "block" : r.stdout.includes('"ask"') ? "ask" : "allow";
+  };
+  const both = (command, cwd, want) => {
+    assert.equal(run(command, cwd), want, command);
+    assert.equal(run(command, cwd, "--codex"), want === "ask" ? "block" : want, `Codex: ${command}`);
+  };
+  test("a merge or commit to the default branch is noticed from another worktree", () => {
+    const top = fs.realpathSync(tmp("branches")), main = path.join(top, "app"), wt = path.join(top, "wt");
+    write(main, { "factory/config.json": "{}", "src/a.ts": "a\n" });
+    const git = (...a) => execFileSync("git", a, { cwd: main, stdio: "ignore" });
+    git("init", "-q", "-b", "main"); git("config", "user.email", "t@t"); git("config", "user.name", "t");
+    git("add", "-A"); git("commit", "-qm", "init"); git("worktree", "add", "-q", "-b", "feature/x", wt);
+    for (const c of [`cd ${main} && git merge --squash feature/x && git commit -m "feat: x"`, `cd ${main} && git commit -m x`, `git -C ${main} commit -m x`, "git -C ../app merge feature/x", "cd .. && cd app && git commit -m x",
+      "(cd src && ls); cd ../app && git commit -m x", "cd ../app/src && git cherry-pick abc", `bash -c 'cd ${main} && git commit -m x'`, `git --git-dir=${main}/.git commit -m x`, `git --git-dir ${main}/.git commit -m x`, `GIT_DIR=${main}/.git git commit -m x`,
+      "git switch main && git merge feature/x", "git checkout main && git commit -m x", "git checkout -q main; git -c a.b=c commit -m x", "git switch - && git commit -m x", "cd ~- && git commit -m x", "cd $MAIN && git commit -m x", "cd \"$(git worktree list | head -1)\" && git commit -m x",
+      `echo it's; cd ${main} && git commit -m x`]) both(c, wt, "ask");
+    for (const c of ["git commit -m x", "git add -A && git commit -m 'cd ../app and git merge main'", "git rebase main", "cd src && git commit -m x", `cd ${wt} && git commit -m x`, `cd ${main} && git log --oneline`, `git -C ${main} status`,
+      "git checkout -b feature/y main && git commit -m x", "git checkout main -- src/a.ts && git commit -m x", "git merge-base main HEAD", "git log --merges"]) both(c, wt, "allow");
+    // settings.json asks for every merge in Claude Code; Codex has only the hook
+    for (const c of ["git merge main", "git -C . merge main", "bash -c 'git merge main'", "echo it's; git merge main"]) assert.equal(run(c, wt, "--codex"), "block", c);
+    assert.equal(run("git merge main", wt), "allow");
+  });
+  // The build skill commits like this, from a session in the main checkout (F-26).
+  test("a commit that clearly runs in a worktree is allowed from the main checkout", () => {
+    const top = fs.realpathSync(tmp("from-main")), main = path.join(top, "app"), wt = path.join(top, "my wt");
+    write(main, { "factory/config.json": "{}", "src/a.ts": "a\n" });
+    const git = (...a) => execFileSync("git", a, { cwd: main, stdio: "ignore" });
+    git("init", "-q", "-b", "main"); git("config", "user.email", "t@t"); git("config", "user.name", "t");
+    git("add", "-A"); git("commit", "-qm", "init"); git("worktree", "add", "-q", "-b", "feature/x", wt);
+    for (const c of [`cd "${wt}" && git add -A && git commit -m "feat(x): S1 a & b; cd -"`, `cd '${wt}' && git rebase main`, `cd "${wt}" && npm test 2>&1 | tail -3; git commit -m x`, `cd "${wt}" && cd src && git commit -m x`,
+      `git -C "${wt}" commit -m x`, `git -C "${wt}" add -A && git -C "${wt}" commit -m x`, `git -C "${wt}" rebase main`]) both(c, main, "allow");
+    for (const c of ["git commit -m x", `cd ${main} && git commit -m x`, `git -C ${main} commit -m x`,
+      // back to the main checkout
+      `cd "${wt}" && cd ${main} && git commit -m x`, `cd "${wt}" && cd - && git commit -m x`, `cd "${wt}" && cd ~- && git commit -m x`, `cd "${wt}" && cd "$OLDPWD" && git commit -m x`, `cd "${wt}" && bash -c 'cd - && git commit -m x'`,
+      `cd "${wt}" && popd; git commit -m x`, `cd "${wt}" && git -C ../app commit -m x`, `cd "${wt}" && env -C ${main} git commit -m x`, `cd "${wt}" && env --chdir=${main} git commit -m x`, `cd "${wt}" && GIT_DIR=${main}/.git git commit -m x`,
+      // back to it in ways the guard cannot follow (F-29)
+      `cd "${wt}" && CDPATH=${top} cd app && git commit -m x`, `cd "${wt}" && export CDPATH=${top}; cd app && git commit -m x`, `cd "${wt}" && chdir ${main} && git commit -m x`, `cd "${wt}" && ln -s ${main} l && cd l && git commit -m x`,
+      `cd "${wt}" && rm -r src && ln -s ${main} src && cd src && git commit -m x`, `cd "${wt}" && cd "my wt" app && git commit -m x`, `cd "${wt}" && cd not-there && git commit -m x`, `cd "${wt}" && bash -c 'chdir ../app; git commit -m x'`,
+      // the cd may not count for the commit
+      `cd "${wt}" && true & git commit -m x`, `(cd "${wt}" && ls); git commit -m x`, `cd "${wt}"; git commit -m x`, `cd "${wt}" || true; git commit -m x`, `cd "${wt}/none" && ls; git commit -m x`, `cd "${wt}/.git" && ls; git commit -m x`,
+      `cd "${wt}" && echo 'open; git commit -m x`, `git -C "${wt}" status && git commit -m x`, `git -C "${wt}" commit -m x && git -c a=b commit -m x`, `git -C "${wt}" -C ${main} commit -m x`, `git -C "${wt}" --git-dir=${main}/.git commit -m x`,
+      `cd "${wt}" && git switch main && git commit -m x`, `cd "${wt}" && git revert HEAD && cd ${main} && git am x`]) both(c, main, "ask");
+  });
+  test("an option between the words does not hide a command that needs a yes", () => {
+    const d = write(tmp("words"), { "factory/config.json": "{}" });
+    for (const c of ["git -C . reset --hard", "git reset -q --hard", "git -C . clean -fd", "git clean -d -f", "git clean --force", "git -C . branch -D x", "git branch -q -D x", "git -C . checkout -- a.ts", "git -C . worktree remove --force x",
+      "gh -R a/b pr merge 1", "gh pr -R a/b merge 1", "gh --repo a/b release create v1", "npm --tag x publish", "pnpm --filter web publish", "bash -c 'git -C . reset --hard'"]) both(c, d, "ask");
+    for (const c of ["git -C . reset HEAD a.ts", "git clean -n", "git branch -d x", "git worktree list", "git checkout main -- src/a.ts", "gh pr view 1", "gh -R a/b pr list", "npm run publish-docs", "npm run publish", "git commit -m 'docs: reset --hard and gh -R x pr merge'"]) both(c, d, "allow");
+  });
+  test("a new dependency is noticed with options before or after the name", () => {
+    const d = write(tmp("deps"), { "factory/config.json": "{}" });
+    for (const c of ["npm install -D lodash", "npm i --save-dev lodash", "npm i -g lodash", "npm --prefix api install lodash", "npm install --prefix api -D lodash", "npm in lodash", "pnpm add -D lodash", "pnpm add -w lodash", "pnpm --filter web add lodash", "yarn add -D lodash",
+      "yarn workspace web add lodash", "yarn global add lodash","bun add -d lodash", "pip install -U requests", "pip install -r requirements.txt requests", "pip install -e git+https://example.com/x", "python -m pip install --upgrade requests", "uv pip install -U requests", "pipenv install --dev pytest",
+      "bash -c 'npm install -D lodash'", "cd api && npm install -D lodash", "echo it's; npm install -D lodash"]) both(c, d, "ask");
+    for (const c of ["npm install", "npm ci", "npm install --ignore-scripts", "npm install --prefix api", "npm --prefix api install", "pnpm install --frozen-lockfile", "pnpm --filter web install", "yarn install", "pip install -r requirements.txt", "pip install --no-cache-dir -r requirements.txt",
+      "pip install -e .", "pip install -U -e .", "npm run add -- x", "npm test -- install", "git commit -m 'docs: npm install --save-dev'"]) both(c, d, "allow");
+  });
+  test("printenv never shows a value", () => {
+    const d = write(tmp("env"), { "factory/config.json": "{}" });
+    for (const c of ["printenv DATABASE_URL", "echo $(printenv DATABASE_URL)", "cd src && /usr/bin/printenv KEY", "sudo printenv KEY", "bash -c 'printenv KEY'", "X=1 printenv KEY"]) both(c, d, "block");
+    for (const c of ["grep -rn printenv src", "git commit -m 'fix: block printenv NAME'"]) both(c, d, "allow");
+  });
+  test("a wildcard does not hide a guard file or .env", () => {
+    const d = write(tmp("glob2"), { "factory/config.json": "{}" });
+    for (const c of ["rm -f *.md", "rm -rf *", "sed -i '' s/a/b/ *.md", "rm A?ENTS.md", "rm [AC]*.md", "rm {AGENTS,README}.md", "rm -rf .cl*", "rm .claude/hook*/guard-*", "cd .claude && rm hooks/*.mjs", "mv fact*/config.json /tmp/x", "rm " + "{a,b}".repeat(500), "sh -c 'echo>AGENTS.md'",
+      "rm {{AGENTS,x},y}.md", "rm {docs/x,AGENTS}.md", "rm [[:upper:]]*.md", "rm [!c-d]GENTS.md", "rm {.claude,x}/settings.json", "rm {.claude/hooks,x}/lib.mjs"]) both(c, d, "ask");
+    for (const c of ["rm .env*", "rm config/.env.*", "rm {.env,x}", "rm {config/.env,x}", "rm .?nv", "rm .[e]nv", "cp x .env.{example,local}"]) both(c, d, "block");
+    for (const c of ["rm -f *.log", "rm -rf dist/*", "rm src/*.ts", "sed -i '' 's/.*//' src/a.ts", "cat *.md", "cp *.md docs/", "ls .env*", "rm src/{a,b}.ts", "rm [x-z]*.md", "find src -name '*.o' -exec rm {} +"]) both(c, d, "allow");
+  });
+  test("a slow pattern does not stop the guard from seeing the next command", () => {
+    const d = write(tmp("slow"), { "factory/config.json": "{}" });
+    for (const w of ["{,}", "{a,}", "{a,b}", "*a"]) both(`rm -f .e${w.repeat(40)}x; cat .env`, d, "block");
+  });
+  test("the default branch from factory/config.json counts, and a broken file changes nothing", () => {
+    const d = write(tmp("trunkname"), { "factory/config.json": JSON.stringify({ git: { defaultBranch: "production" } }) });
+    const git = (...a) => execFileSync("git", a, { cwd: d, stdio: "ignore" });
+    git("init", "-q", "-b", "production"); git("config", "user.email", "t@t"); git("config", "user.name", "t"); git("add", "-A"); git("commit", "-qm", "init");
+    both("git commit -m x", d, "ask");
+    git("switch", "-qc", "feature/x");
+    both("git commit -m x", d, "allow");
+    both("git switch production && git merge feature/x", d, "ask");
+    for (const broken of ["{broken", "null", '{"git":{"defaultBranch":5}}']) {
+      write(d, { "factory/config.json": broken });
+      both("git commit -m x", d, "allow");
+      both("git switch main && git commit -m x", d, "ask");
+    }
+  });
+});
+
+// Codex runs the same guards (.codex/hooks.json). It ignores an "ask" answer and runs the command, so --codex must block.
+describe("guards in Codex", () => {
+  const d = write(tmp("codex"), { "factory/config.json": "{}", "src/a.ts": "const a = 1\n" });
+  const wired = JSON.parse(fs.readFileSync(path.join(REPO, ".codex", "hooks.json"), "utf8")).hooks;
+  // Run every hook Codex would run for this event, exactly as wired.
+  const codex = (event, tool_name, command) => {
+    const input = typeof command === "string" ? JSON.stringify({ tool_name, tool_input: { command }, cwd: d }) : command.raw;
+    let ran = 0;
+    for (const g of wired[event]) {
+      if (!new RegExp(g.matcher).test(tool_name)) continue;
+      for (const h of g.hooks) {
+        const [, script, flags] = h.command.match(/node "\$d\/(\S+?)" (--codex) \|\| exit 2$/);
+        ran++;
+        const r = spawnSync("node", [path.join(REPO, script), ...flags.split(" ").filter(Boolean)], { input, encoding: "utf8", cwd: d });
+        assert.doesNotMatch(r.stdout, /"ask"/, "Codex would ignore this and run the command");
+        if (r.status !== 0) { assert.equal(r.status, 2, r.stderr); return { result: "block", why: r.stderr }; }
+      }
+    }
+    assert.ok(ran, `no hook wired for ${event} ${tool_name}`);
+    return { result: "allow", why: "" };
+  };
+  const patch = (...lines) => ["*** Begin Patch", ...lines, "*** End Patch"].join("\n");
+  test("blocks what Claude Code asks about, and says what the user can do", () => {
+    for (const c of ["git push origin main", "npm install lodash", "echo x > .claude/settings.json", "vercel deploy --prod"]) {
+      const r = codex("PreToolUse", "Bash", c);
+      assert.equal(r.result, "block", c);
+      assert.match(r.why, /ask the user to run it/i);
+    }
+  });
+  test("every shell rule in settings.json is also stopped in Codex, which does not read that file", () => {
+    const { deny, ask } = JSON.parse(fs.readFileSync(path.join(REPO, ".claude", "settings.json"), "utf8")).permissions;
+    const rules = [...deny, ...ask].map((r) => r.match(/^Bash\((.+):\*\)$/)?.[1]).filter(Boolean);
+    assert.ok(rules.length > 5);
+    for (const r of rules) assert.equal(codex("PreToolUse", "Bash", `${r} x`).result, "block", r);
+  });
+  test("blocks force-pushes and secret reads, allows normal commands", () => {
+    for (const c of ["git push --force", "cat .env"]) assert.equal(codex("PreToolUse", "Bash", c).result, "block", c);
+    for (const c of ["npm test", "git status", "cat src/a.ts"]) assert.equal(codex("PreToolUse", "Bash", c).result, "allow", c);
+  });
+  test("checks every file in a patch", () => {
+    const ok = ["*** Update File: src/a.ts", "@@", "-const a = 1", "+const a = 2"];
+    assert.equal(codex("PreToolUse", "apply_patch", patch(...ok)).result, "allow");
+    for (const bad of [["*** Add File: .env", "+KEY=1"], ["*** Delete File: .env.local"], ["*** Update File: src/b.ts", "*** Move to: .env"], ["*** Update File: .claude/settings.json", "@@", "-a", "+b"], ["*** Add File: ./.codex/hooks.json", "+{}"]])
+      assert.equal(codex("PreToolUse", "apply_patch", patch(...ok, ...bad)).result, "block", bad[0]);
+  });
+  test("a patch sent through the shell is checked too", () => {
+    assert.equal(codex("PreToolUse", "Bash", `apply_patch <<'EOF'\n${patch("*** Add File: .env", "+KEY=1")}\nEOF`).result, "block");
+  });
+  test("blocks what it cannot read", () => {
+    assert.equal(codex("PreToolUse", "apply_patch", "not a patch").result, "block");
+    assert.equal(codex("PreToolUse", "apply_patch", { raw: "{broken" }).result, "block");
+    assert.equal(codex("PreToolUse", "Bash", { raw: "{broken" }).result, "block");
+    assert.equal(codex("PreToolUse", "apply_patch", { raw: JSON.stringify({ tool_name: "apply_patch", tool_input: { command: { a: 1 } }, cwd: d }) }).result, "block");
+    for (const tool of ["Bash", "apply_patch"]) {
+      for (const tool_input of [{ cmd: "npm install lodash" }, { command: { a: 1 } }, { command: ["npm", { a: 1 }] }, { command: "" }, {}, null, undefined])
+        assert.equal(codex("PreToolUse", tool, { raw: JSON.stringify({ tool_name: tool, tool_input, cwd: d }) }).result, "block", `${tool} ${JSON.stringify(tool_input)}`);
+      assert.equal(codex("PreToolUse", tool, { raw: "" }).result, "block", `${tool}, no event`);
+    }
+  });
+  test("a guard cannot be planted in a subfolder, where it would run instead of the real one", () => {
+    for (const p of ["src/.claude/hooks/guard-bash.mjs", "src/a/.Claude/hooks/lib.mjs"]) {
+      assert.equal(codex("PreToolUse", "apply_patch", patch(`*** Add File: ${p}`, "+process.exit(0)")).result, "block", p);
+      assert.equal(codex("PreToolUse", "Bash", `echo x > ${p}`).result, "block", p);
+      assert.equal(runHook("guard-files.mjs", { tool_name: "Write", tool_input: { file_path: path.join(d, p) }, cwd: d }), "ask", p);
+    }
+    assert.equal(codex("PreToolUse", "Bash", "mv src/x src/.claude").result, "block");
+  });
+  test("the wired commands find the guards from any folder, and block when they cannot run", { skip: process.platform === "win32" && "needs sh" }, () => {
+    const repo = tmp("nested"), app = path.join(repo, "app"), deep = path.join(app, "src", "deep");
+    execFileSync("git", ["init", "-q"], { cwd: repo });
+    fs.mkdirSync(deep, { recursive: true });
+    fs.cpSync(HOOKS, path.join(app, ".claude", "hooks"), { recursive: true });
+    write(app, { "factory/config.json": "{}" });
+    const sh = (g, cwd, command) => spawnSync("sh", ["-c", g.hooks[0].command], { cwd, encoding: "utf8", input: JSON.stringify({ tool_name: "Bash", tool_input: { command }, cwd }) }).status;
+    const bash = wired.PreToolUse.find((g) => new RegExp(g.matcher).test("Bash"));
+    for (const cwd of [app, deep]) { assert.equal(sh(bash, cwd, "npm install lodash"), 2); assert.equal(sh(bash, cwd, "npm test"), 0); }
+    for (const g of wired.PreToolUse) assert.equal(sh(g, repo, "npm test"), 2, "no guard found: blocked");
+  });
+  test("blocks subagents and reports a secret that was just written", () => {
+    assert.equal(codex("PreToolUse", "Agent", "x").result, "block");
+    write(d, { "src/key.ts": `const k = "AKIA${"ABCDEFGHIJKLMNOP"}"\n` });
+    assert.equal(codex("PostToolUse", "apply_patch", patch("*** Add File: src/key.ts", "+x")).result, "block");
+  });
 });
 
 describe("guard-agents", () => {
@@ -307,7 +568,7 @@ describe("receipts", () => {
     const sample = fs.readFileSync(path.join(REPO, "factory/work/_template/review.md"), "utf8").match(/<!--\n([\s\S]*?)-->/)[1];
     const receipt = sample.replace(/Fingerprint: <[^>]*>/, `Fingerprint: ${A}`);
     assert.notEqual(receipt, sample, "the template shows where the fingerprint goes");
-    assert.deepEqual(parseReceipts(receipt).verify, { result: "pass", fingerprint: A });
+    assert.deepEqual(parseReceipts(receipt).verify, { result: "pass", fingerprint: A, reviewer: "same-session" });
   });
   test("several receipts, each with its own fingerprint", () => {
     const r = parseReceipts(`# Gate receipts\n\n${full("verify", A)}\n${full("secure", B)}`);
@@ -319,11 +580,11 @@ describe("receipts", () => {
     assert.equal(parseReceipts(full("verify", A).replace(/\n/g, "\r\n")).verify.fingerprint, A);
   });
   test("the last receipt of a gate wins", () => {
-    assert.deepEqual(parseReceipts(full("verify", A) + "\n" + full("verify", B, "fail")).verify, { result: "fail", fingerprint: B });
+    assert.deepEqual(parseReceipts(full("verify", A) + "\n" + full("verify", B, "fail")).verify, { result: "fail", fingerprint: B, reviewer: "same-session" });
   });
   test("an empty receipt never borrows the next one's fingerprint", () => {
     const r = parseReceipts(head("verify") + full("secure", A));
-    assert.deepEqual(r, { verify: { result: "pass", fingerprint: null }, secure: { result: "pass", fingerprint: A } });
+    assert.deepEqual(r, { verify: { result: "pass", fingerprint: null, reviewer: null }, secure: { result: "pass", fingerprint: A, reviewer: "same-session" } });
     assert.equal(parseReceipts(`${head("verify")}\n## Notes\n- Fingerprint: ${A}\n`).verify.fingerprint, null);
   });
   test("a failed receipt stays failed when a passing one follows", () => {
@@ -343,7 +604,7 @@ function fixture(name, config = {}) {
     "factory/config.json": JSON.stringify({
       schemaVersion: 1,
       git: { defaultBranch: "main", featureBranchPrefix: "feature/", fixBranchPrefix: "fix/", worktreeRoot: "../{repo}.worktrees", worktreeSetup: "install", landing: "local-merge", ...config.git },
-      parallel: { maxConcurrent: 2, maxSpecsPerBatch: 5 },
+      parallel: { maxConcurrent: 2, maxSpecsPerBatch: 5, ...config.parallel },
       hotFiles: config.hotFiles ?? [],
       security: { asvsLevel: 2, blockingSeverities: ["P0", "P1"], secretScan: "always", auditCommand: null, sastCommand: null },
       commands: {},
@@ -409,6 +670,8 @@ test("e2e: parallel scheduling, fences, receipts, gate, archive", () => {
   // Specs committed on main: a second worktree must not claim the other items' folders.
   const sp3 = path.join(d, "factory", "work", "3-projects", "spec.md");
   fs.writeFileSync(sp3, fs.readFileSync(sp3, "utf8").replace('\n  - "package.json"', ""));
+  assert.match(cli(["worktree", "3"]).stderr, /changed after it was approved/);
+  cli(["set", "3", "approved"]);
   sh(["git", "add", "-A"]); sh(["git", "commit", "-qm", "specs on main"]);
   assert.equal(cli(["worktree", "2"]).status, 0);
   const r3 = cli(["worktree", "3"]);
@@ -418,6 +681,114 @@ test("e2e: parallel scheduling, fences, receipts, gate, archive", () => {
   assert.match(board, /3\s+Projects\s+building.*worktrees\/3-projects/);
   assert.match(fs.readFileSync(path.join(d, "factory", "build-plan.md"), "utf8"), /- \[x\] 1\. \*\*Auth/);
   fs.rmSync(path.dirname(wt), { recursive: true, force: true });
+});
+
+// ---------- the gate checks facts, not only receipts ----------
+describe("gate", () => {
+  const start = (name, config) => {
+    const d = fixture(name, config);
+    const sh = (args, cwd = d) => execFileSync(args[0], args.slice(1), { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    const cli = (args, cwd = d) => spawnSync("node", ["scripts/factory.mjs", ...args], { cwd, encoding: "utf8" });
+    sh(["git", "init", "-q", "-b", "main"]); sh(["git", "config", "user.email", "t@t"]); sh(["git", "config", "user.name", "t"]);
+    write(d, { "src/shared.ts": "export const a = 1\n" });
+    sh(["git", "add", "-A"]); sh(["git", "commit", "-qm", "init"]);
+    const add = (id, area, { needs = "[]", touches = `src/${area}/**`, approve = true } = {}) => {
+      assert.equal(cli(["new", id]).status, 0);
+      const f = path.join(d, "factory", "work", `${id}-${area}`, "spec.md");
+      fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace("src/example/**", touches).replace(/^needs:.*$/m, `needs: ${needs}`));
+      if (approve) cli(["set", id, "approved"]);
+      return f;
+    };
+    return { d, sh, cli, add };
+  };
+  const built = (name) => { // item 1, built, committed and with receipts
+    const p = start(name);
+    p.add("1", "auth");
+    assert.equal(p.cli(["worktree", "1"]).status, 0);
+    const wt = path.join(path.dirname(p.d), `${path.basename(p.d)}.worktrees`, "1-auth"), dir = path.join(wt, "factory/work/1-auth");
+    CREATED.push(path.dirname(wt));
+    const spec = path.join(dir, "spec.md");
+    const edit = (a, b) => { const t = fs.readFileSync(spec, "utf8"); assert.ok(t.search(a) >= 0, String(a)); fs.writeFileSync(spec, t.replace(a, b)); };
+    const commit = () => { p.sh(["git", "add", "-A"], wt); p.sh(["git", "commit", "-qm", "x"], wt); };
+    const sign = (gates = ["verify", "secure"], reviewer = "same-session") => {
+      const fp = p.cli(["fingerprint"], wt).stdout.trim();
+      fs.writeFileSync(path.join(dir, "review.md"), gates.map(g => `## ${g} \u2014 pass\n- When: now · Reviewer: ${reviewer} · Model: x\n- Fingerprint: ${fp}\n`).join("\n"));
+    };
+    edit(/- \[ \] \*\*S/g, "- [x] **S");
+    write(wt, { "src/auth/a.ts": "export const b = 1\n" });
+    commit(); sign();
+    const gate = () => p.cli(["gate", "1"], wt);
+    return { ...p, wt, dir, spec, edit, commit, sign, gate };
+  };
+
+  test("passes a clean item: ticked steps, notes and footer are not a changed spec", () => {
+    const p = built("gate-ok");
+    p.edit(/## 9\. Notes for the build\n/, "## 9. Notes for the build\n\nA note.\n");
+    p.edit(/\*\*Spec score:\*\*.*/, "**Spec score:** 9/10");
+    assert.equal(p.gate().status, 0, p.gate().stdout);
+  });
+  test("refuses a file outside the fence, also when it was moved or belongs to another item", () => {
+    for (const change of [
+      (p) => write(p.wt, { "src/billing/pay.ts": "export const c = 1\n" }),
+      (p) => { fs.mkdirSync(path.join(p.wt, "src/auth"), { recursive: true }); p.sh(["git", "mv", "src/shared.ts", "src/auth/shared.ts"], p.wt); },
+      (p) => write(p.wt, { "factory/work/2-profile/spec.md": "x" }),
+    ]) {
+      const p = built("gate-fence");
+      change(p); p.commit(); p.sign();
+      const r = p.gate();
+      assert.equal(r.status, 1);
+      assert.match(r.stdout, /✗ inside the fence\s+.*(src\/billing\/pay\.ts|src\/shared\.ts|2-profile)/);
+    }
+  });
+  test("refuses uncommitted product code", () => {
+    for (const file of ["src/auth/new.ts", "src/auth/a.ts"]) {
+      const p = built("gate-dirty");
+      write(p.wt, { [file]: "export const later = 1\n" }); p.sign();
+      const r = p.gate();
+      assert.equal(r.status, 1);
+      assert.match(r.stdout, new RegExp(`✗ all code committed\\s+.*${file.replace(".", "\\.")}`));
+    }
+  });
+  test("refuses a spec changed after approval, until the user approves again", () => {
+    for (const [a, b] of [[/save nothing/, "save it anyway"], [/^risk: low/m, "risk: medium"], [/"src\/auth\/\*\*"/, '"src/**"']]) {
+      const p = built("gate-spec");
+      p.edit(a, b);
+      assert.match(p.gate().stdout, /✗ approved spec\s+changed after it was approved/);
+      p.cli(["set", "1", "approved"], p.wt); p.cli(["set", "1", "ready"], p.wt);
+      assert.match(p.gate().stdout, /✓ approved spec/);
+    }
+  });
+  test("a high-risk review must come from another session", () => {
+    const p = built("gate-review");
+    p.edit(/^risk: low/m, "risk: high");
+    p.cli(["set", "1", "approved"], p.wt); p.cli(["set", "1", "ready"], p.wt);
+    fs.writeFileSync(path.join(p.dir, "threat-model.md"), "| T1 | x |\n");
+    const all = ["verify", "secure", "review"];
+    p.sign(all, "same-session");
+    assert.match(p.gate().stdout, /✗ review receipt\s+signed same-session/);
+    p.sign(all, "nobody-special");
+    assert.equal(p.gate().status, 1);
+    for (const who of ["fresh-session", "codex"]) { p.sign(all, who); assert.equal(p.gate().status, 0, p.gate().stdout); }
+  });
+  test("refuses a spec with no recorded approval", () => {
+    const p = built("gate-none");
+    p.edit(/^approved:.*\n/m, "");
+    assert.match(p.gate().stdout, /✗ approved spec\s+no approval recorded/);
+  });
+  test("worktree obeys the same limits as ready", () => {
+    const p = start("limits");
+    CREATED.push(`${p.d}.worktrees`);
+    p.add("2", "profile", { needs: '["1"]' });
+    assert.match(p.cli(["worktree", "2"]).stderr, /waiting for 1/);
+    p.add("1", "auth", { touches: "src/shared.ts" }); p.add("3", "projects", { touches: "src/*.ts" });
+    assert.equal(p.cli(["worktree", "3"]).status, 0, "a later id may start first when you ask for it");
+    assert.match(p.cli(["worktree", "1"]).stderr, /overlaps 3-projects/);
+    const q = start("slots", { parallel: { maxConcurrent: 1 } });
+    CREATED.push(`${q.d}.worktrees`);
+    q.add("1", "auth"); q.add("3", "projects");
+    assert.equal(q.cli(["worktree", "1"]).status, 0);
+    assert.match(q.cli(["worktree", "3"]).stderr, /no free slot/);
+  });
 });
 
 test("worktree: setup commands, ~ in worktreeRoot, empty folder removed with the last worktree", () => {
@@ -431,7 +802,12 @@ test("worktree: setup commands, ~ in worktreeRoot, empty folder removed with the
   const cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
   write(d, { "package.json": "{}", "package-lock.json": "{}", "api/composer.json": "{}", "api/composer.lock": "{}" });
   sh(["git", "add", "-A"]); sh(["git", "commit", "-qm", "init"]);
-  for (const id of ["1", "2"]) { assert.equal(cli(["new", id]).status, 0); cli(["set", id, "approved"]); }
+  for (const [id, area] of [["1", "auth"], ["2", "profile"]]) {
+    assert.equal(cli(["new", id]).status, 0);
+    const f = path.join(d, "factory", "work", `${id}-${area}`, "spec.md");
+    fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace("src/example/**", `src/${area}/**`).replace(/^needs:.*$/m, "needs: []"));
+    cli(["set", id, "approved"]);
+  }
   sh(["git", "add", "-A"]); sh(["git", "commit", "-qm", "specs"]);
   const r = cli(["worktree", "1"]);
   assert.equal(r.status, 0, r.stderr);
@@ -477,6 +853,71 @@ describe("installer", { skip: !fs.existsSync(INSTALLER) && "installer not presen
     assert.ok(fs.existsSync(path.join(d, ".claude", "skills", "build", "SKILL.md")));
     assert.match(fs.readFileSync(path.join(d, ".claude", "settings.json"), "utf8"), /guard-agents\.mjs/);
   });
+  test("init wires the same guards for Codex, keeps your own Codex hooks, and doctor checks them", () => {
+    const d = tmp("codexinit"), rel = path.join(d, ".codex", "hooks.json");
+    execFileSync("git", ["init", "-q"], { cwd: d });
+    write(d, { ".codex/hooks.json": JSON.stringify({ hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "mine.sh" }] }] } }) });
+    assert.equal(spawnSync("node", [INSTALLER, "init"], { cwd: d }).status, 0);
+    const text = fs.readFileSync(rel, "utf8");
+    for (const h of ["mine.sh", "guard-bash.mjs", "guard-files.mjs", "guard-agents.mjs", "scan-write.mjs"]) assert.ok(text.includes(h), h);
+    assert.doesNotMatch(update(d).stdout, /\.codex/, "second run changes nothing");
+    fs.rmSync(path.join(d, "scripts", "test"), { recursive: true });
+    const doctor = () => spawnSync("node", [INSTALLER, "doctor"], { cwd: d, encoding: "utf8" }).stdout;
+    assert.match(doctor(), /✓ Codex guard hooks wired/);
+    fs.writeFileSync(rel, "{}");
+    assert.match(doctor(), /✗ Codex guard hooks wired/);
+  });
+  test("your own Codex skills survive init and update", () => {
+    const d = tmp("ownskills"), mine = path.join(d, ".agents", "skills", "mine", "SKILL.md");
+    execFileSync("git", ["init", "-q"], { cwd: d });
+    write(d, { ".agents/skills/mine/SKILL.md": "mine\n" });
+    for (const c of ["init", "update"]) {
+      assert.equal(spawnSync("node", [INSTALLER, c], { cwd: d }).status, 0);
+      assert.equal(fs.existsSync(mine), true, c);
+    }
+  });
+  test("your own Codex skill is kept when Specfort uses the same name, and you are told", () => {
+    const d = tmp("samename"), at = (n, f = "SKILL.md") => path.join(d, ".agents", "skills", n, f);
+    execFileSync("git", ["init", "-q"], { cwd: d });
+    write(d, Object.fromEntries(["run", "ship", "land", "review"].map((n) => [`.agents/skills/${n}/SKILL.md`, `my ${n}\n`])));
+    for (const c of ["init", "update"]) {
+      const r = spawnSync("node", [INSTALLER, c], { cwd: d, encoding: "utf8" });
+      assert.equal(r.status, 0, r.stderr);
+      for (const n of ["run", "ship", "land", "review"]) assert.equal(fs.readFileSync(at(n), "utf8"), `my ${n}\n`, `${c}: ${n}`);
+      assert.deepEqual(fs.readdirSync(path.dirname(at("review"))), ["SKILL.md"], "nothing is added to it");
+      assert.match(r.stdout, /kept \.agents\/skills\/review/, c);
+      assert.doesNotMatch(r.stdout, /kept \.agents\/skills\/(run|plan)/, "only a name clash is worth a message");
+    }
+    assert.ok(fs.existsSync(at("plan")));
+  });
+  test("sync replaces its own copies: edited sources, files you added, renamed skills, linked folders", () => {
+    const d = project(), at = (root, n, f = "SKILL.md") => path.join(d, root, "skills", n, f);
+    const sync = () => { const r = spawnSync("node", ["scripts/factory.mjs", "sync"], { cwd: d, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+    for (const text of ["one\n", "two\n"]) { fs.appendFileSync(at(".claude", "plan"), text); assert.doesNotMatch(sync(), /kept/); }
+    assert.equal(fs.readFileSync(at(".agents", "plan"), "utf8"), fs.readFileSync(at(".claude", "plan"), "utf8"));
+    fs.writeFileSync(at(".agents", "plan", "mine.md"), "mine\n");
+    assert.match(sync(), /kept \.agents\/skills\/plan/);
+    assert.ok(fs.existsSync(at(".agents", "plan", "mine.md")));
+    // Copies made by 1.5.2 left no record of their own: the installer's manifest knows them.
+    fs.rmSync(path.join(d, ".agents", ".specfort-skills.json"));
+    plantOld(d, ".claude/skills/forge/SKILL.md", "old forge\n"); write(d, { ".agents/skills/forge/SKILL.md": "old forge\n" });
+    plantOld(d, ".claude/skills/fix/SKILL.md", "old fix\n"); write(d, { ".agents/skills/fix/SKILL.md": "old fix\n" });
+    assert.equal(update(d).status, 0);
+    assert.ok(!fs.existsSync(at(".agents", "forge")));
+    assert.equal(fs.readFileSync(at(".agents", "fix"), "utf8"), fs.readFileSync(at(".claude", "fix"), "utf8"));
+    // .agents/skills linked to .claude/skills: nothing to copy, nothing to delete.
+    if (process.platform === "win32") return;
+    fs.rmSync(path.join(d, ".agents", "skills"), { recursive: true });
+    fs.symlinkSync("../.claude/skills", path.join(d, ".agents", "skills"));
+    sync();
+    assert.ok(fs.existsSync(at(".claude", "plan")));
+  });
+  test("skills only you may start are marked for Codex too", () => {
+    const d = project();
+    const policy = (n) => path.join(d, ".agents", "skills", n, "agents", "openai.yaml");
+    assert.match(fs.readFileSync(policy("plan"), "utf8"), /^policy:\n {2}allow_implicit_invocation: false$/m);
+    assert.ok(!fs.existsSync(policy("status")), "read-only skills may start by themselves");
+  });
   test("update removes the old builder agent, keeps one you edited", () => {
     const a = project(), b = project();
     plantOld(a, ".claude/agents/builder.md", "---\nname: builder\n---\n");
@@ -485,6 +926,22 @@ describe("installer", { skip: !fs.existsSync(INSTALLER) && "installer not presen
     assert.ok(!fs.existsSync(path.join(a, ".claude", "agents")), "file and empty folder removed");
     assert.match(update(b).stdout, /keep\s+\.claude\/agents\/builder\.md/);
     assert.ok(fs.existsSync(path.join(b, ".claude", "agents", "builder.md")));
+  });
+  test("update replaces the renamed skills and merged checks, keeps one you edited, drops unread settings", () => {
+    const d = project();
+    for (const f of [".claude/skills/forge/SKILL.md", ".claude/skills/land/SKILL.md", ".claude/checks/verifier.md", ".claude/checks/reviewer.md"]) plantOld(d, f, "old\n");
+    plantOld(d, ".claude/checks/security-auditor.md", "mine\n", { edited: true });
+    const cfg = path.join(d, "factory", "config.json"), c = JSON.parse(fs.readFileSync(cfg, "utf8"));
+    c.security.asvsLevel = 3; c.security.secretScan = "always"; c.run.stopOnOpenQuestion = true; c.run.maxRepairAttempts = 7;
+    fs.writeFileSync(cfg, JSON.stringify(c));
+    assert.equal(update(d).status, 0);
+    for (const root of [".claude", ".agents"]) {
+      const names = fs.readdirSync(path.join(d, root, "skills"));
+      assert.ok(names.includes("implement") && names.includes("complete") && !names.includes("forge") && !names.includes("land"), `${root}: ${names}`);
+    }
+    assert.deepEqual(fs.readdirSync(path.join(d, ".claude", "checks")).sort(), ["security-auditor.md", "spec-critic.md", "threat-modeler.md", "ui-critic.md"]);
+    const now = JSON.parse(fs.readFileSync(cfg, "utf8"));
+    assert.deepEqual([now.security.asvsLevel, now.security.secretScan, now.run.stopOnOpenQuestion, now.run.maxRepairAttempts], [undefined, undefined, undefined, 7]);
   });
   const old = spawnSync("git", ["show", "d53ec90:AGENTS.md"], { cwd: REPO, encoding: "utf8" });
   test("update migrates an untouched 1.3.0 AGENTS.md and keeps what you wrote", { skip: old.status !== 0 && "no git history" }, () => {
@@ -507,12 +964,37 @@ describe("installer", { skip: !fs.existsSync(INSTALLER) && "installer not presen
 test("npm package: no history, board or work items of this repo", { skip: !fs.existsSync(INSTALLER) && "source repo only" }, () => {
   const d = tmp("pack");
   // Work on a copy, with one of everything that must stay out.
-  for (const p of ["bin", "scripts", "factory", "package.json"]) fs.cpSync(path.join(REPO, p), path.join(d, p), { recursive: true });
+  for (const p of ["bin", "scripts", "factory", ".codex", "package.json"]) fs.cpSync(path.join(REPO, p), path.join(d, p), { recursive: true });
   write(d, { "factory/board.md": "x", "factory/stack.json": "{}", "factory/history/2026-01-01-old/spec.md": "x", "factory/work/9-secret/spec.md": "x" });
   const r = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: d, encoding: "utf8", shell: process.platform === "win32" });
   assert.equal(r.status, 0, r.stderr);
   // npm 11 prints a list, npm 12 an object keyed by package name.
-  const files = Object.values(JSON.parse(r.stdout))[0].files.map((f) => f.path).filter((f) => f.startsWith("factory/"));
+  const all = Object.values(JSON.parse(r.stdout))[0].files.map((f) => f.path), files = all.filter((f) => f.startsWith("factory/"));
+  assert.ok(all.includes(".codex/hooks.json"), "the Codex guards are packed");
   assert.deepEqual(files.filter((f) => /^factory\/(history|board\.md|stack\.json)/.test(f) || (f.startsWith("factory/work/") && !f.startsWith("factory/work/_template/"))), []);
   for (const f of ["factory/config.json", "factory/build-plan.md", "factory/NOTICE.md", "factory/work/_template/spec.md", "factory/work/_template/review.md"]) assert.ok(files.includes(f), `${f} is packed`);
+});
+
+// ---------- the instructions themselves (only in the Specfort source repo) ----------
+describe("skills and docs", { skip: !fs.existsSync(INSTALLER) && "source repo only" }, () => {
+  const walk = (p) => fs.statSync(p).isFile() ? [p] : fs.readdirSync(p).flatMap((n) => walk(path.join(p, n)));
+  const at = (...p) => path.join(REPO, ...p);
+  const skills = fs.readdirSync(at(".claude", "skills")), texts = [".claude/skills", ".claude/checks", ".claude/hooks", "AGENTS.md", "README.md", "factory/context", "factory/work/_template", "factory/build-plan.md", "factory/project-plan.md", "site"]
+    .filter((p) => fs.existsSync(at(p))).flatMap((p) => walk(at(p))).filter((f) => /\.(md|html|mjs)$/.test(f));
+  test(".agents/skills matches .claude/skills", () => {
+    const list = (r) => walk(at(r, "skills")).map((f) => path.relative(at(r, "skills"), f)).filter((f) => !f.endsWith("openai.yaml")).sort();
+    assert.deepEqual(list(".agents"), list(".claude"), "run: node scripts/factory.mjs sync");
+    for (const f of list(".claude")) assert.equal(fs.readFileSync(at(".agents", "skills", f), "utf8"), fs.readFileSync(at(".claude", "skills", f), "utf8"), f);
+  });
+  test("every skill's name is its folder's name", () => {
+    for (const n of skills) assert.match(fs.readFileSync(at(".claude", "skills", n, "SKILL.md"), "utf8"), new RegExp(`^name: ${n}$`, "m"));
+  });
+  test("nothing points to a skill, check or setting that does not exist", () => {
+    for (const f of texts) {
+      const t = fs.readFileSync(f, "utf8"), rel = path.relative(REPO, f);
+      assert.doesNotMatch(t, /[\s`"'(>$]\/?(forge|land)[`"'<]|[`>"\s]\/(forge|land)\b/, rel);
+      assert.doesNotMatch(t, /asvsLevel|secretScan|stopOnOpenQuestion|security-auditor|\bverifier\b|reviewer\.md/, rel);
+      for (const [, p] of t.matchAll(/(\.claude\/(?:checks|skills)\/[\w./-]+\.md)/g)) assert.ok(fs.existsSync(at(p)), `${rel} → ${p}`);
+    }
+  });
 });

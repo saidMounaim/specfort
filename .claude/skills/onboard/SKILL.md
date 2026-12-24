@@ -60,7 +60,9 @@ Show the user what you'll change before changing it. Never read `.env` or key fi
 8. **CI** (ask) — `node scripts/factory.mjs ci` prints a workflow with one job
    per root (setup, locked install, Verify, audit) plus factory tests and the
    secret scan. Show it; on yes, `node scripts/factory.mjs ci --write`.
-9. **Adapters** — if the user also uses Codex/Copilot: `node scripts/factory.mjs sync`.
+9. **Codex** (if the user uses it): `node scripts/factory.mjs sync`, then tell them
+   to trust the project in Codex and run `/hooks` once to trust the guards.
+   Until then the guards do nothing there.
 10. **Self-test** — `node --test scripts/test/factory.test.mjs` must pass.
 11. Summarize what changed and what's next: `/plan`, then `/design system` if
     the product has a UI.
