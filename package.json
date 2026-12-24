@@ -11,7 +11,7 @@
     ".claude/",
     ".codex/hooks.json",
     ".github/workflows/factory.yml",
-    "scripts/",
+    "scripts/factory.mjs",
     "factory/",
     "!factory/board.md",
     "!factory/stack.json",

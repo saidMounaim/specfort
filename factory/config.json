@@ -1,9 +1,7 @@
 {
-  "schemaVersion": 1,
   "git": {
     "defaultBranch": "main",
     "featureBranchPrefix": "feature/",
-    "fixBranchPrefix": "fix/",
     "worktreeRoot": "../{repo}.worktrees",
     "worktreeSetup": "install",
     "landing": "local-merge"

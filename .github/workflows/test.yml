@@ -1,0 +1,24 @@
+# Tests of Specfort itself. Not part of the npm package: projects get factory.yml only.
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # one installer test reads an old version from the Git history
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Tests
+        run: npm test

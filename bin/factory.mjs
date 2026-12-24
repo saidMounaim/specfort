@@ -21,9 +21,11 @@ const FORCE = args.includes("--force");
 // Managed: the factory owns these and `update` refreshes them.
 const MANAGED = [
   ".claude/skills", ".claude/checks", ".claude/hooks",
-  "scripts/factory.mjs", "scripts/test",
+  "scripts/factory.mjs",
   "factory/work/_template", "factory/NOTICE.md",
 ];
+// The self-tests stay in the Specfort repo; `doctor` checks the guards in a project.
+const SELF_TESTS = "scripts/test/factory.test.mjs";
 // Retired: managed by older versions, removed on `update` when you never edited them.
 const RETIRED = [
   "factory/stacks",
@@ -35,6 +37,7 @@ const RETIRED = [
   ".claude/skills/forge", ".claude/skills/land",
   // Merged into the verify, secure and review skills.
   ".claude/checks/verifier.md", ".claude/checks/security-auditor.md", ".claude/checks/reviewer.md",
+  SELF_TESTS,
 ];
 // Seeded once: yours after install — `update` never overwrites them.
 const SEEDED = [
@@ -85,6 +88,9 @@ function writeManifest() {
     const p = path.join(CWD, rel);
     if (fs.existsSync(p)) files[rel] = hash(fs.readFileSync(p));
   }
+  // Kept because a workflow still runs it: remember it is ours, so a later `update` can remove it.
+  const tests = path.join(CWD, SELF_TESTS), was = readManifest().files?.[SELF_TESTS];
+  if (was && fs.existsSync(tests) && hash(fs.readFileSync(tests)) === was) files[SELF_TESTS] = was;
   fs.mkdirSync(path.join(CWD, "factory"), { recursive: true });
   fs.writeFileSync(path.join(CWD, "factory", MANIFEST), JSON.stringify({ version: VERSION, installedAt: new Date().toISOString(), files }, null, 2) + "\n");
 }
@@ -148,7 +154,8 @@ function migrateAgentsMd() {
     const at = out.findIndex(b => /^## Stack and commands/.test(b));
     out.splice(at < 0 ? out.length : at, 0, body);
   }
-  const next = out.filter(Boolean).join("\n\n") + "\n";
+  // /onboard edits the section with this command in every project, so replace the command by itself.
+  const next = out.filter(Boolean).join("\n\n").replace(`\`node --test ${SELF_TESTS}\` (Specfort itself)`, "`npx specfort doctor` (Specfort itself)") + "\n";
   if (next !== text.replace(/\r\n/g, "\n")) put(rel, next, "merge");
   if (kept.some(([, b]) => /`builder`|builder agent|subagent/.test(b)))
     note("check", rel, color(33, "(a section you edited still mentions the builder agent or subagents — Specfort now runs everything in the main session; update it)"));
@@ -199,6 +206,8 @@ function mergeConfig() {
   const fillMissing = (t, o) => { for (const [k, v] of Object.entries(o)) { if (!(k in t)) t[k] = v; else if (v && typeof v === "object" && !Array.isArray(v) && typeof t[k] === "object") fillMissing(t[k], v); } return t; };
   const merged = fillMissing(structuredClone(theirs), ours);
   delete merged.gates; // retired: every check now runs in the main session
+  delete merged.schemaVersion;
+  if (merged.git) delete merged.git.fixBranchPrefix;
   for (const k of ["agents", "stopOnOpenQuestion"]) if (merged.run) delete merged.run[k];
   for (const k of ["asvsLevel", "secretScan"]) if (merged.security) delete merged.security[k];
   const next = JSON.stringify(merged, null, 2) + "\n";
@@ -207,10 +216,14 @@ function mergeConfig() {
 
 // Delete files from retired paths that are still exactly as an older version installed them.
 function retire(manifest) {
+  const dir = path.join(CWD, ".github", "workflows");
+  const runsTests = (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
+    .filter(f => /\.ya?ml$/.test(f) && fs.readFileSync(path.join(dir, f), "utf8").includes(SELF_TESTS)).map(f => `.github/workflows/${f}`);
   for (const [rel, h] of Object.entries(manifest.files ?? {})) {
     if (!RETIRED.some(r => rel === r || rel.startsWith(r + "/"))) continue;
     const abs = path.join(CWD, rel);
     if (!fs.existsSync(abs)) continue;
+    if (rel === SELF_TESTS && runsTests.length) { note("keep", rel, color(33, `(no longer needed, but ${runsTests.join(", ")} runs it: delete the step "Factory tests" there, then run update again)`)); continue; }
     if (hash(fs.readFileSync(abs)) !== h && !FORCE) { note("keep", rel, color(33, "(retired, but you edited it — delete it yourself)")); continue; }
     note("remove", rel);
     if (DRY) continue;
@@ -269,10 +282,17 @@ function doctor() {
   const leftover = fs.existsSync(agents) ? fs.readdirSync(agents).filter(f => f.endsWith(".md")) : [];
   ok("No subagents", !leftover.length, leftover.length ? `.claude/agents/${leftover.join(", ")} — Specfort runs everything in the main session; run update or delete them` : "");
   ok("Project detected", fs.existsSync(path.join(CWD, "factory/stack.json")), "run /onboard");
-  if (fs.existsSync(path.join(CWD, "scripts/test/factory.test.mjs"))) {
-    const r = spawnSync("node", ["--test", "--test-reporter=tap", "scripts/test/factory.test.mjs"], { cwd: CWD, encoding: "utf8" });
-    const pass = (r.stdout.match(/^# pass (\d+)/m) ?? [])[1], fail = (r.stdout.match(/^# fail (\d+)/m) ?? [])[1];
-    ok("Self-tests", r.status === 0, `${pass ?? "?"} passed, ${fail ?? "?"} failed`);
+  // Give each guard sample events, as text only: exit 2 means it blocks, 0 that it lets them through.
+  // The harmless ones catch a guard that blocks everything, for example because it crashes.
+  const samples = {
+    "guard-bash": [["Bash", { command: "git push --force origin main" }, 2], ["Bash", { command: "git status" }, 0]],
+    "guard-files": [["Read", { file_path: path.join(CWD, ".env") }, 2], ["Read", { file_path: path.join(CWD, "AGENTS.md") }, 0]],
+    "guard-agents": [["Agent", { subagent_type: "general-purpose" }, 2]],
+  };
+  for (const [name, events] of Object.entries(samples)) {
+    const bad = events.find(([tool_name, tool_input, want]) => spawnSync("node", [path.join(CWD, ".claude", "hooks", `${name}.mjs`)],
+      { cwd: CWD, input: JSON.stringify({ tool_name, tool_input, cwd: CWD }), timeout: 10_000, env: { ...process.env, CLAUDE_PROJECT_DIR: CWD } }).status !== want);
+    ok(`${name} works`, !bad, bad ? `it should ${bad[2] ? "block" : "allow"}: ${bad[0]} ${Object.values(bad[1])[0]} (run update)` : "");
   }
   for (const [pass, name, detail] of checks) console.log(`${pass ? color(32, "✓") : color(31, "✗")} ${name}${detail ? `  ${color(2, detail)}` : ""}`);
   process.exit(checks.every(c => c[0]) ? 0 : 1);

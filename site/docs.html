@@ -170,7 +170,7 @@ git init &amp;&amp; git add -A &amp;&amp; git commit -m "init"   # skip if it's 
   <p>Specfort is on npm as <a href="https://www.npmjs.com/package/specfort"><code>specfort</code></a>. <code>npx</code> always fetches the latest release; to pin a version, add it: <code>npx specfort@1.0.1 init</code>.</p>
   <h3 id="install-3-check-it">3. Check it</h3>
   <pre><code>npx specfort doctor</code></pre>
-  <p><code>doctor</code> checks Node, Git, the install, that the guard hooks are wired, and runs the self-tests.</p>
+  <p><code>doctor</code> checks Node, Git, the install, that the guard hooks are wired, and that each guard starts and blocks what it should.</p>
   <h3 id="install-your-files-are-safe">Your files are safe</h3>
   <div class="scroll-x"><table>
     <thead><tr><th>If you already have</th><th>Specfort does</th></tr></thead>
@@ -361,7 +361,7 @@ node scripts/factory.mjs worktree 3</code></pre>
     <tbody>
       <tr><td><code>npx specfort init</code></td><td>Install into the current project. Safe to run twice.</td></tr>
       <tr><td><code>npx specfort update</code></td><td>Refresh skills, checks, hooks, CLI and templates. Never touches your plans, specs, standards, design system or config values. Skips factory files you edited unless you pass <code>--force</code>.</td></tr>
-      <tr><td><code>npx specfort doctor</code></td><td>Check Node, Git, install, hooks, stack and self-tests.</td></tr>
+      <tr><td><code>npx specfort doctor</code></td><td>Check Node, Git, install, hooks, stack and guards.</td></tr>
       <tr><td><code>--dry-run</code></td><td>Show what would change.</td></tr>
     </tbody>
   </table></div>
@@ -386,7 +386,6 @@ node scripts/factory.mjs worktree 3</code></pre>
       <tr><td><code>sync</code></td><td>Mirror <code>.claude/skills</code> to <code>.agents/skills</code> for Codex. Your own Codex skills are kept, also when one has the same name.</td></tr>
     </tbody>
   </table></div>
-  <p>Self-tests: <code>node --test scripts/test/factory.test.mjs</code>.</p>
   <div class="next"><a href="#config">Configuration →</a></div>
 </section>
 
@@ -397,7 +396,7 @@ node scripts/factory.mjs worktree 3</code></pre>
     <thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>git.defaultBranch</code></td><td><code>main</code></td><td>Branch features start from and merge into.</td></tr>
-      <tr><td><code>git.featureBranchPrefix</code></td><td><code>feature/</code></td><td>Branch prefix for features (<code>fixBranchPrefix</code>: <code>fix/</code>).</td></tr>
+      <tr><td><code>git.featureBranchPrefix</code></td><td><code>feature/</code></td><td>Branch prefix for features. Fixes always use <code>fix/</code>.</td></tr>
       <tr><td><code>git.worktreeRoot</code></td><td><code>../{repo}.worktrees</code></td><td>Where worktrees are created, next to the project by default. <code>~</code> is your home folder, e.g. <code>~/.specfort-worktrees/{repo}</code>. The folder is removed when its last worktree is.</td></tr>
       <tr><td><code>git.worktreeSetup</code></td><td><code>install</code></td><td>What prepares a new worktree before building: <code>install</code> runs each root's locked install (<code>npm ci</code>, <code>composer install</code>…), <code>none</code> skips it, any other text is run as a command.</td></tr>
       <tr><td><code>git.landing</code></td><td><code>local-merge</code></td><td>Or <code>pull-request</code>: push and open a PR (each step asks you).</td></tr>
@@ -506,7 +505,7 @@ branch: "feature/projects"
   <h2>Updating</h2>
   <pre><code>npx specfort update --dry-run   # see what would change
 npx specfort update</code></pre>
-  <p>Updated: skills, checks, hooks, the CLI, self-tests and templates. Never touched: your plans, specs, decisions, standards, design system, workflows and config values (new config keys are added). If you edited a factory file, it's skipped and listed; pass <code>--force</code> to replace it.</p>
+  <p>Updated: skills, checks, hooks, the CLI and templates. Never touched: your plans, specs, decisions, standards, design system, workflows and config values (new config keys are added). If you edited a factory file, it's skipped and listed; pass <code>--force</code> to replace it.</p>
   <div class="next"><a href="#faq">Troubleshooting →</a></div>
 </section>
 
@@ -547,8 +546,7 @@ factory/
   checks/                    # spec-critic, threat-modeler, ui-critic
   skills/                    # onboard plan design spec implement build verify
                              # secure review complete fix status explore debug
-scripts/factory.mjs          # the project CLI
-scripts/test/                # self-tests</code></pre>
+scripts/factory.mjs          # the project CLI</code></pre>
 </section>
 </main>
 

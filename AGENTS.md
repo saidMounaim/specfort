@@ -84,4 +84,4 @@ sections of `coding-standards.md` and `security-standards.md`.
 
 Always available: `node scripts/factory.mjs scan` (secrets),
 `node scripts/factory.mjs ui-lint` (tokens, anti-slop), `security.auditCommand`
-(dependencies), `node --test scripts/test/factory.test.mjs` (Specfort itself).
+(dependencies), `npx specfort doctor` (Specfort itself).

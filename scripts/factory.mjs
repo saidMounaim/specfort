@@ -1031,8 +1031,6 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - name: Factory tests
-        run: node --test scripts/test/factory.test.mjs
       - name: Secret scan
         run: node scripts/factory.mjs scan
       - name: Dependency review (new deps on PRs)

@@ -602,8 +602,7 @@ function fixture(name, config = {}) {
   for (const p of ["scripts/factory.mjs", "factory/work/_template"]) fs.cpSync(path.join(REPO, p), path.join(d, p), { recursive: true });
   return write(d, {
     "factory/config.json": JSON.stringify({
-      schemaVersion: 1,
-      git: { defaultBranch: "main", featureBranchPrefix: "feature/", fixBranchPrefix: "fix/", worktreeRoot: "../{repo}.worktrees", worktreeSetup: "install", landing: "local-merge", ...config.git },
+      git: { defaultBranch: "main", featureBranchPrefix: "feature/", worktreeRoot: "../{repo}.worktrees", worktreeSetup: "install", landing: "local-merge", ...config.git },
       parallel: { maxConcurrent: 2, maxSpecsPerBatch: 5, ...config.parallel },
       hotFiles: config.hotFiles ?? [],
       security: { asvsLevel: 2, blockingSeverities: ["P0", "P1"], secretScan: "always", auditCommand: null, sastCommand: null },
@@ -827,9 +826,9 @@ test("worktree: setup commands, ~ in worktreeRoot, empty folder removed with the
   assert.ok(!fs.existsSync(parent), "empty worktrees folder is removed with the last worktree");
 });
 
-// ---------- installer (only in the Specfort source repo: bin/ is not installed into projects) ----------
+// ---------- installer ----------
 const INSTALLER = path.join(REPO, "bin", "factory.mjs");
-describe("installer", { skip: !fs.existsSync(INSTALLER) && "installer not present" }, () => {
+describe("installer", () => {
   const sha = (p) => createHash("sha256").update(fs.readFileSync(p)).digest("hex").slice(0, 16);
   const project = () => {
     const d = tmp("install");
@@ -861,7 +860,6 @@ describe("installer", { skip: !fs.existsSync(INSTALLER) && "installer not presen
     const text = fs.readFileSync(rel, "utf8");
     for (const h of ["mine.sh", "guard-bash.mjs", "guard-files.mjs", "guard-agents.mjs", "scan-write.mjs"]) assert.ok(text.includes(h), h);
     assert.doesNotMatch(update(d).stdout, /\.codex/, "second run changes nothing");
-    fs.rmSync(path.join(d, "scripts", "test"), { recursive: true });
     const doctor = () => spawnSync("node", [INSTALLER, "doctor"], { cwd: d, encoding: "utf8" }).stdout;
     assert.match(doctor(), /✓ Codex guard hooks wired/);
     fs.writeFileSync(rel, "{}");
@@ -932,7 +930,7 @@ describe("installer", { skip: !fs.existsSync(INSTALLER) && "installer not presen
     for (const f of [".claude/skills/forge/SKILL.md", ".claude/skills/land/SKILL.md", ".claude/checks/verifier.md", ".claude/checks/reviewer.md"]) plantOld(d, f, "old\n");
     plantOld(d, ".claude/checks/security-auditor.md", "mine\n", { edited: true });
     const cfg = path.join(d, "factory", "config.json"), c = JSON.parse(fs.readFileSync(cfg, "utf8"));
-    c.security.asvsLevel = 3; c.security.secretScan = "always"; c.run.stopOnOpenQuestion = true; c.run.maxRepairAttempts = 7;
+    c.schemaVersion = 1; c.git.fixBranchPrefix = "fix/"; c.git.featureBranchPrefix = "feat/"; c.security.asvsLevel = 3; c.security.secretScan = "always"; c.run.stopOnOpenQuestion = true; c.run.maxRepairAttempts = 7;
     fs.writeFileSync(cfg, JSON.stringify(c));
     assert.equal(update(d).status, 0);
     for (const root of [".claude", ".agents"]) {
@@ -942,6 +940,80 @@ describe("installer", { skip: !fs.existsSync(INSTALLER) && "installer not presen
     assert.deepEqual(fs.readdirSync(path.join(d, ".claude", "checks")).sort(), ["security-auditor.md", "spec-critic.md", "threat-modeler.md", "ui-critic.md"]);
     const now = JSON.parse(fs.readFileSync(cfg, "utf8"));
     assert.deepEqual([now.security.asvsLevel, now.security.secretScan, now.run.stopOnOpenQuestion, now.run.maxRepairAttempts], [undefined, undefined, undefined, 7]);
+    assert.deepEqual(["schemaVersion" in now, "fixBranchPrefix" in now.git, now.git.featureBranchPrefix], [false, false, "feat/"]);
+  });
+  const TEST_FILE = "scripts/test/factory.test.mjs";
+  test("init installs no self-tests; update removes ours, keeps one you edited and your own files", () => {
+    const a = project(), b = project();
+    assert.ok(!fs.existsSync(path.join(a, "scripts", "test")));
+    plantOld(a, TEST_FILE, "ours\n");
+    plantOld(b, TEST_FILE, "mine\n", { edited: true });
+    write(b, { "scripts/test/own.test.mjs": "own\n" });
+    assert.equal(update(a).status, 0);
+    assert.ok(!fs.existsSync(path.join(a, "scripts", "test")), "file and empty folder removed");
+    assert.equal(update(b).status, 0);
+    assert.equal(fs.readFileSync(path.join(b, TEST_FILE), "utf8"), "mine\n");
+    assert.ok(fs.existsSync(path.join(b, "scripts", "test", "own.test.mjs")));
+  });
+  test("update keeps the self-tests while a workflow runs them, says so, and removes them after that", () => {
+    const d = project(), wf = path.join(d, ".github", "workflows", "factory.yml");
+    plantOld(d, TEST_FILE, "ours\n");
+    const step = `      - name: Factory tests\n        run: node --test ${TEST_FILE}\n`;
+    const old = fs.readFileSync(wf, "utf8").replace("      - name: Secret scan\n", `${step}$&`);
+    fs.writeFileSync(wf, old);
+    // Also after an init over it, and with --force: CI must not break.
+    for (const args of [["update"], ["init"], ["update", "--force"]]) {
+      const r = spawnSync("node", [INSTALLER, ...args], { cwd: d, encoding: "utf8" });
+      assert.equal(r.status, 0, r.stderr);
+      if (args[0] === "update") assert.match(r.stdout, /keep\s+scripts\/test\/factory\.test\.mjs.*\.github\/workflows\/factory\.yml/);
+      assert.ok(fs.existsSync(path.join(d, TEST_FILE)), args.join(" "));
+      assert.equal(fs.readFileSync(wf, "utf8"), old, "your workflow is not changed");
+    }
+    fs.writeFileSync(wf, old.replace(step, ""));
+    assert.equal(update(d).status, 0);
+    assert.ok(!fs.existsSync(path.join(d, "scripts", "test")));
+  });
+  test("update points an edited AGENTS.md to doctor instead of the self-tests", () => {
+    const d = project(), f = path.join(d, "AGENTS.md");
+    const mine = fs.readFileSync(f, "utf8").replace("_not detected yet_", "Next.js").replace("`npx specfort doctor` (Specfort itself)", `\`node --test ${TEST_FILE}\` (Specfort itself)`);
+    assert.match(mine, /factory\.test\.mjs/);
+    fs.writeFileSync(f, mine);
+    assert.equal(update(d).status, 0);
+    const now = fs.readFileSync(f, "utf8");
+    assert.match(now, /`npx specfort doctor` \(Specfort itself\)/);
+    assert.match(now, /Next\.js/);
+    assert.doesNotMatch(now, /factory\.test\.mjs/);
+  });
+  test("doctor starts every guard and notices one that is missing, crashes, allows or blocks everything", () => {
+    const d = project();
+    write(d, { "factory/stack.json": "{}" });
+    const doctor = () => spawnSync("node", [INSTALLER, "doctor"], { cwd: d, encoding: "utf8" });
+    const good = doctor();
+    assert.equal(good.status, 0, good.stdout);
+    for (const g of ["guard-bash", "guard-files", "guard-agents"]) {
+      assert.match(good.stdout, new RegExp(`✓ ${g} works`));
+      const f = path.join(d, ".claude", "hooks", `${g}.mjs`), real = fs.readFileSync(f);
+      const broken = { crashes: "throw new Error('x')", allows: "process.exit(0)", missing: null };
+      if (g !== "guard-agents") broken.blocks = "process.exit(2)"; // that one blocks everything by design
+      for (const [how, code] of Object.entries(broken)) {
+        if (code === null) fs.rmSync(f); else fs.writeFileSync(f, code);
+        const r = doctor();
+        assert.match(r.stdout, new RegExp(`✗ ${g} works`), `${g} ${how}`);
+        assert.equal(r.status, 1, `${g} ${how}`);
+      }
+      fs.writeFileSync(f, real);
+    }
+  });
+  test("the starter workflow and `ci` keep the secret scan and dependency review, without self-tests", () => {
+    const d = project();
+    write(d, { "package.json": JSON.stringify({ scripts: { test: "node --test" } }) });
+    const run = (...args) => { const r = spawnSync("node", ["scripts/factory.mjs", ...args], { cwd: d, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+    run("detect", "--apply");
+    for (const yml of [fs.readFileSync(path.join(d, ".github", "workflows", "factory.yml"), "utf8"), run("ci")]) {
+      assert.match(yml, /factory\.mjs scan/);
+      assert.match(yml, /dependency-review-action/);
+      assert.doesNotMatch(yml, /factory\.test|Factory tests/);
+    }
   });
   const old = spawnSync("git", ["show", "d53ec90:AGENTS.md"], { cwd: REPO, encoding: "utf8" });
   test("update migrates an untouched 1.3.0 AGENTS.md and keeps what you wrote", { skip: old.status !== 0 && "no git history" }, () => {
@@ -960,8 +1032,8 @@ describe("installer", { skip: !fs.existsSync(INSTALLER) && "installer not presen
   });
 });
 
-// ---------- npm package (only in the Specfort source repo) ----------
-test("npm package: no history, board or work items of this repo", { skip: !fs.existsSync(INSTALLER) && "source repo only" }, () => {
+// ---------- npm package ----------
+test("npm package: no history, board, work items or self-tests of this repo", () => {
   const d = tmp("pack");
   // Work on a copy, with one of everything that must stay out.
   for (const p of ["bin", "scripts", "factory", ".codex", "package.json"]) fs.cpSync(path.join(REPO, p), path.join(d, p), { recursive: true });
@@ -971,12 +1043,13 @@ test("npm package: no history, board or work items of this repo", { skip: !fs.ex
   // npm 11 prints a list, npm 12 an object keyed by package name.
   const all = Object.values(JSON.parse(r.stdout))[0].files.map((f) => f.path), files = all.filter((f) => f.startsWith("factory/"));
   assert.ok(all.includes(".codex/hooks.json"), "the Codex guards are packed");
+  assert.deepEqual(all.filter((f) => f.startsWith("scripts/")), ["scripts/factory.mjs"]);
   assert.deepEqual(files.filter((f) => /^factory\/(history|board\.md|stack\.json)/.test(f) || (f.startsWith("factory/work/") && !f.startsWith("factory/work/_template/"))), []);
   for (const f of ["factory/config.json", "factory/build-plan.md", "factory/NOTICE.md", "factory/work/_template/spec.md", "factory/work/_template/review.md"]) assert.ok(files.includes(f), `${f} is packed`);
 });
 
-// ---------- the instructions themselves (only in the Specfort source repo) ----------
-describe("skills and docs", { skip: !fs.existsSync(INSTALLER) && "source repo only" }, () => {
+// ---------- the instructions themselves ----------
+describe("skills and docs", () => {
   const walk = (p) => fs.statSync(p).isFile() ? [p] : fs.readdirSync(p).flatMap((n) => walk(path.join(p, n)));
   const at = (...p) => path.join(REPO, ...p);
   const skills = fs.readdirSync(at(".claude", "skills")), texts = [".claude/skills", ".claude/checks", ".claude/hooks", "AGENTS.md", "README.md", "factory/context", "factory/work/_template", "factory/build-plan.md", "factory/project-plan.md", "site"]
@@ -994,6 +1067,7 @@ describe("skills and docs", { skip: !fs.existsSync(INSTALLER) && "source repo on
       const t = fs.readFileSync(f, "utf8"), rel = path.relative(REPO, f);
       assert.doesNotMatch(t, /[\s`"'(>$]\/?(forge|land)[`"'<]|[`>"\s]\/(forge|land)\b/, rel);
       assert.doesNotMatch(t, /asvsLevel|secretScan|stopOnOpenQuestion|security-auditor|\bverifier\b|reviewer\.md/, rel);
+      if (rel !== "README.md") assert.doesNotMatch(t, /factory\.test\.mjs|[Ss]elf-tests?\b|fixBranchPrefix|schemaVersion/, rel);
       for (const [, p] of t.matchAll(/(\.claude\/(?:checks|skills)\/[\w./-]+\.md)/g)) assert.ok(fs.existsSync(at(p)), `${rel} → ${p}`);
     }
   });
