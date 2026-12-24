@@ -2,7 +2,7 @@
 id: "fix-gate-codex-skills"
 title: "A gate that checks facts, guards in Codex, simpler skills"
 kind: fix
-status: ready
+status: shipped
 approved: "e7bebacb3801bf7e"
 risk: high
 ui: false
