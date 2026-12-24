@@ -1,0 +1,48 @@
+/* Specfort site: design tokens. Every raw value lives here; the rest of the CSS uses var().
+   Three signal colors mean the same thing everywhere:
+   cyan = passes, amber = waits for you, coral = blocked. */
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#fbfbf8,#0b0d0c);
+  --surface:light-dark(#f2f3ee,#121614);
+  --surface-2:light-dark(#e8eae3,#1a1f1c);
+  --line:light-dark(#dfe2d9,#232a26);
+  --line-strong:light-dark(#c3c8bc,#36403a);
+  --control:light-dark(#7d867f,#69756e);        /* input and gate outlines, 3:1 on bg */
+  --ink:light-dark(#0f1310,#eef2ee);
+  --muted:light-dark(#545c56,#9ba59f);
+
+  --brand:#00a7c8;                              /* wordmark and solid shapes */
+  --accent-text:light-dark(#006b82,#2bbcd9);    /* cyan as text, 5:1 or better on every surface */
+  --accent-fill:#007f9a;                        /* behind white text, 4.6:1 */
+  --accent-fill-hover:#006b82;
+  --on-accent:#ffffff;
+  --accent-soft:light-dark(#d9eff4,#0f2a31);
+  --amber:light-dark(#855600,#f2b84b);
+  --coral:light-dark(#b8322a,#ff7b6e);
+  --coral-soft:light-dark(#f9e3df,#341a17);
+
+  /* terminals stay dark in both themes */
+  --term:#0d100e; --term-2:#151a17; --term-line:#2a322d; --term-ink:#e6ebe6; --term-dim:#8f9993;
+  --t-cyan:#4fd1ea; --t-green:#8fe3a1; --t-amber:#f2b84b; --t-coral:#ff7b6e;
+
+  /* the deliberately bad screen in the UI gate section, nowhere else */
+  --slop-a:#7c3aed; --slop-b:#ec4899; --slop-ink:#ffffff; --slop-glass:#ffffff38;
+  --slop-shadow:0 25px 50px -12px #00000088;
+
+  --r-sm:8px; --r-md:12px; --r-lg:18px;
+  --shadow:0 18px 50px -16px light-dark(#0f131055,#000000cc);
+  --scrim:light-dark(#0f131066,#000000a6);
+
+  --sans:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --t-xs:12.5px; --t-sm:14px; --t-md:16.5px; --t-lg:clamp(17.5px,1.6vw,19.5px);
+
+  --w:1200px;
+  --head:66px;
+  --fast:120ms; --base:180ms; --gate:350ms; --move:900ms;
+  --ease:cubic-bezier(.2,.7,.2,1);
+  --travel:cubic-bezier(.6,0,.2,1);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
