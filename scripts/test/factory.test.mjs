@@ -465,7 +465,8 @@ test("npm package: no history, board or work items of this repo", { skip: !fs.ex
   write(d, { "factory/board.md": "x", "factory/stack.json": "{}", "factory/history/2026-01-01-old/spec.md": "x", "factory/work/9-secret/spec.md": "x" });
   const r = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: d, encoding: "utf8", shell: process.platform === "win32" });
   assert.equal(r.status, 0, r.stderr);
-  const files = JSON.parse(r.stdout)[0].files.map((f) => f.path).filter((f) => f.startsWith("factory/"));
+  // npm 11 prints a list, npm 12 an object keyed by package name.
+  const files = Object.values(JSON.parse(r.stdout))[0].files.map((f) => f.path).filter((f) => f.startsWith("factory/"));
   assert.deepEqual(files.filter((f) => /^factory\/(history|board\.md|stack\.json)/.test(f) || (f.startsWith("factory/work/") && !f.startsWith("factory/work/_template/"))), []);
   for (const f of ["factory/config.json", "factory/build-plan.md", "factory/NOTICE.md", "factory/work/_template/spec.md", "factory/work/_template/review.md"]) assert.ok(files.includes(f), `${f} is packed`);
 });
