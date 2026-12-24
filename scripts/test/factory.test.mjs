@@ -235,6 +235,52 @@ describe("guard-bash", () => {
   for (const [want, cmds] of Object.entries(cases))
     for (const c of cmds) test(`${want}: ${c}`, () => assert.equal(runHook("guard-bash.mjs", { tool_input: { command: c }, cwd }), want));
 });
+// Text only: the hook reads these commands, nothing runs them.
+describe("guard-bash: push or force-push", () => {
+  const cwd = tmp("push");
+  const guard = (command) => runHook("guard-bash.mjs", { tool_input: { command }, cwd });
+  const cases = {
+    ask: [
+      // another command in the script has the flag
+      "git push origin main; set +e", "git push origin main\nset +e", "git push origin main && rm -f x.log", "git push origin main && date -u +%F",
+      "git push origin main 2>&1 | grep -f words", "git push --follow-tags origin main; tail -f log", "(git push origin main); rm -f x",
+      // the script blocked by mistake on 2026-12-24, shortened
+      "set -e\nI=x\n(cd ../w/$I && node f.mjs gate $I | tail -1)\ngit commit -q -F - <<'E'\nfix: any line of a receipt's own section\nE\ngit push origin main 2>&1 | tail -1\nSHA=$(git rev-parse HEAD); set +e\ncase \"$V $C\" in *none*) sleep 1;; *) break;; esac",
+      // not a force flag
+      "git push origin fix/a-f", "git push -u origin feature/x", "git push -ofoo origin main", "git push origin main # it's fine", "git push --mirror origin",
+      // git's own options come first
+      "git push origin main; echo $((1<<2)); rm -f x", "git pu\"sh\" origin main",
+      "git -C dir push origin main", "git -c a=b push", "git --no-pager push", "/usr/bin/git push origin main",
+    ],
+    block: [
+      "git push -f origin main", "git push origin main --force", "git push origin +main", "git push --force-with-lease=main origin main", "git push --force-w origin main",
+      "git push -uf origin main", "git push -fu origin main", "git push origin \"+main\"", "git push \"--force\" origin main", "git push \\\n  --force origin main", "Git push --force",
+      "git push origin main 2>&1 --force", "git push origin main >/dev/null -f", "git push origin main &>/dev/null -f", "git push -o \"a;b\" --force", "git push -o $'a\\'b;' --force",
+      "git -C . push --force", "git -c a=b push -f", "git --git-dir=.git push -f", "/usr/bin/git push --force",
+      // redirects in odd places
+      "git push>x -f", "git 2>/dev/null push -f", "git > x push --force", "git push -f>x", "git push origin main 2>&1 -f", "git push <x -f", "bash <<< 'git push -f'", "bash <<<'git push -f'", "cat < <(git push -f)", "git push origin main >| x -f",
+      // found by comparing the guard with a real shell on random scripts
+      "git pu\"sh\" --force", "git pu\\sh -f", "g\"it\" push -f", "git push $'-f'", "git push $'\\x2df'", "git push $\"--force\"", "echo $((1<<2)); git push -f", "echo 'open; git pu\"sh\" -f",
+      "git push origin main; set +e; git push -f", "X=1 git push -f", "sudo git push -f", "true & git push -f",
+      // nested
+      "bash -c \"git push -f\"", "sh -c 'cd x && git -C y push origin +m'", "eval 'git push --force'", "echo \"$(git push -f)\"", "x=`git push -f`", "(git push -f)", "{ git push -f; }",
+      "if true; then git push -f; fi", "bash <<E\ngit push -f\nE", "cat <<'E'\nit's\nE\ngit push -f", "git push origin $(git branch --show-current; true) --force",
+      // cannot be followed: strict
+      "echo 'open; git push -f", "cat <<E\ngit push -f", "git push origin main # it's\ngit push --force # it's",
+    ],
+    allow: ["git stash push", "git -C dir log", "npm test -- -f", "git -C . commit -m \"add push button\""],
+  };
+  for (const [want, cmds] of Object.entries(cases))
+    for (const c of cmds) test(`${want}: ${JSON.stringify(c).slice(0, 90)}`, () => assert.equal(guard(c), want));
+  test("block: 20,000 open substitutions do not crash the guard", () => assert.equal(guard("$(".repeat(20000) + "git push -f"), "block"));
+  test("long commands are checked quickly", () => {
+    for (const c of ["git push " + "a ".repeat(200000), "git push \"" + "\\\"a push ".repeat(40000) + "\"", "git push <<E\n" + "a\n".repeat(200000)]) {
+      const start = Date.now();
+      assert.equal(guard(c), "ask");
+      assert.ok(Date.now() - start < 2000, `took ${Date.now() - start} ms`);
+    }
+  });
+});
 describe("guard-files", () => {
   const d = write(tmp("files"), { "factory/config.json": "{}" });
   const ev = (tool, rel) => ({ tool_name: tool, tool_input: { file_path: path.join(d, rel) }, cwd: d });
