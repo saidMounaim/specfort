@@ -3,8 +3,8 @@
 **Every feature passes the gate.** Spec-first, security-first software factory for Claude Code & Codex.
 
 A spec-first, **security-first**, **stack-agnostic** workflow for Claude Code
-(and Codex) that runs **several features** — each in its own Git worktree, behind
-the same gates — **all in one session, with no subagents**. Derived from [AI Blueprint](https://github.com/aiblueprinthq/ai-blueprint) (MIT).
+(and Codex) that runs **several features** (each in its own Git worktree, behind
+the same gates) **all in one session, with no subagents**. Derived from [AI Blueprint](https://github.com/aiblueprinthq/ai-blueprint) (MIT).
 
 ```
 /plan ─▶ /spec 3 4 7 ─▶ you approve ─▶ /forge (one feature per session) ─▶ /land
@@ -22,29 +22,29 @@ the same gates — **all in one session, with no subagents**. Derived from [AI B
 | Parallelism | manual clones/worktrees | `/forge` schedules by `needs:` + `touches:` fences, creates worktrees, builds and checks each feature in the main session (no subagents), `/land` merge queue |
 | Spec | goal, steps, done-when | + EARS acceptance criteria, state table, risk triage, auth matrix, abuse cases, file fence, 10-point rubric, always-on critic |
 | Security | optional audit lens | mandatory `/secure` gate, STRIDE threat model for medium/high risk, independent review for high risk, secret scan, dependency audit |
-| UI/UX | — | `/design system` (direction, tokens, components), `ui.md` per feature (flow, wireframes, every state, final copy), anti-slop rules, a UI critique with screenshots, 12-point design score as a ship gate |
+| UI/UX | none | `/design system` (direction, tokens, components), `ui.md` per feature (flow, wireframes, every state, final copy), anti-slop rules, a UI critique with screenshots, 12-point design score as a ship gate |
 | Guardrails | written rules | hooks that **enforce** them: no `.env`/key reads, no force-push, ask before push/merge/deploy/new deps, no edits outside an item's fence, no subagents, secret scan on every write |
 
 ## Works with whatever you installed
 
-Specfort ships **no framework presets**. Scaffold with anything — `create-next-app`,
-`laravel new`, `rails new`, `cargo new`, `flutter create`, a bare `Makefile` — and
+Specfort ships **no framework presets**. Scaffold with anything (`create-next-app`,
+`laravel new`, `rails new`, `cargo new`, `flutter create`, a bare `Makefile`) and
 `node scripts/factory.mjs detect` reads the project as it is:
 
-- **Roots** — every folder with a manifest (`package.json`, `pyproject.toml`,
+- **Roots**: every folder with a manifest (`package.json`, `pyproject.toml`,
   `composer.json`, `Gemfile`, `go.mod`, `Cargo.toml`, `pubspec.yaml`,
   `pom.xml`/Gradle, `*.csproj`, `mix.exs`, `Package.swift`, `deno.json`), monorepos included.
-- **Package manager** — from the lockfile that is actually there.
-- **Dependencies** — the names you installed, listed per root, so the agent
+- **Package manager**: from the lockfile that is actually there.
+- **Dependencies**: the names you installed, listed per root, so the agent
   knows your real framework and libraries.
-- **Commands** — from your own scripts first (package.json / composer / deno
+- **Commands**: from your own scripts first (package.json / composer / deno
   scripts, `Makefile`, `justfile`, `Taskfile.yml`). A tool gets a default command
   only when it is installed (`ruff` in your deps → `ruff check .`) or ships with
   the language (`go test`, `cargo test`, `dotnet test`). Nothing is invented.
-- **Hot files, UI files, token files** — lockfiles, manifests, root configs,
+- **Hot files, UI files, token files**: lockfiles, manifests, root configs,
   migration folders, and the UI file types and theme/token files present in the tree.
 
-Anything else — Zig, C++, Haskell, a custom build — works through a `Makefile` or
+Anything else (Zig, C++, Haskell, a custom build) works through a `Makefile` or
 `justfile` with `test`/`verify` targets, or an override in `factory/config.json`:
 
 ```json
@@ -106,13 +106,13 @@ Self-tests: `node --test scripts/test/factory.test.mjs`.
 
 ## How several features stay safe
 
-- **Dependencies** — `· needs: 1, 3` in the build plan; nothing starts before its needs ship.
-- **Fences** — each spec lists the files it may touch. `ready` never runs two items
+- **Dependencies**: `· needs: 1, 3` in the build plan; nothing starts before its needs ship.
+- **Fences**: each spec lists the files it may touch. `ready` never runs two items
   whose fences overlap; a hook blocks edits outside the item's fence.
 - **Hot files** (lockfiles, schema, migrations, root config) are held by one item at a time.
-- **Fingerprinted receipts** — every gate records a hash of the branch's code;
+- **Fingerprinted receipts**: every gate records a hash of the branch's code;
   any later change makes the receipt stale, and `gate` refuses to ship.
-- **Merge queue** — `/land` lands one item, rebases the rest, re-proves them.
+- **Merge queue**: `/land` lands one item, rebases the rest, re-proves them.
 
 ## One session, no subagents
 
@@ -142,7 +142,7 @@ can't follow it.
 7. **Ship**: P0/P1 block; only you can accept one, in chat, on the record.
 
 Guard hooks live in `.claude/hooks/` and are wired in `.claude/settings.json`.
-They are a safety net, not a sandbox — keep normal permission prompts on.
+They are a safety net, not a sandbox: keep normal permission prompts on.
 
 ## Layout
 

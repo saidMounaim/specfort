@@ -6,12 +6,12 @@
 <title>Specfort docs</title>
 <meta name="claude:search" content="Documentation for Specfort, a spec-first and security-first software factory for Claude Code and Codex. Covers install, a 10-minute quickstart, core concepts, every slash command and CLI command, configuration, the spec format, the security model, the UI gate, stack detection, worktrees and troubleshooting. A searchable docs page with a sidebar and copyable code blocks.">
 <meta name="description" content="Specfort documentation: install, quickstart, concepts, commands, configuration, security model, UI gate, stack detection and troubleshooting.">
-<meta name="theme-color" content="#0b0d0c"><!-- ui-lint: allow — meta tags cannot read CSS tokens -->
+<meta name="theme-color" content="#0b0d0c"><!-- ui-lint: allow: meta tags cannot read CSS tokens -->
 <script>try{var t=localStorage.getItem("theme")}catch{}document.documentElement.dataset.theme=t==="light"||t==="dark"?t:matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
+<link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
 <link rel="stylesheet" href="/tokens.css">
 <link rel="stylesheet" href="/style.css">
 <style>
@@ -153,7 +153,7 @@ html{scroll-behavior:auto}
     <li><strong>Isolated features</strong>: each in its own Git worktree and branch, scheduled so they never collide.</li>
     <li><strong>Security gates</strong>: risk triage, threat models, an adversarial auditor, secret scanning, dependency audits and guard hooks.</li>
     <li><strong>A UI gate</strong>: a design system, a UX spec per screen, a lint for AI-slop patterns and a UI critique.</li>
-    <li><strong>Any stack</strong>: no presets — it reads what you installed (Node, Deno, Python, PHP, Ruby, Go, Flutter, Rust, JVM, .NET, Elixir, Swift), and anything else through a Makefile or justfile.</li>
+    <li><strong>Any stack</strong>: no presets. It reads what you installed (Node, Deno, Python, PHP, Ruby, Go, Flutter, Rust, JVM, .NET, Elixir, Swift), and anything else through a Makefile or justfile.</li>
   </ul>
   <div class="next"><a href="#install">Install →</a></div>
 </section>
@@ -188,26 +188,26 @@ git init &amp;&amp; git add -A &amp;&amp; git commit -m "init"   # skip if it's 
 <section id="quickstart" data-group="Start here" data-title="10-minute quickstart">
   <h2>10-minute quickstart</h2>
   <p>Follow these steps once on a small project to see the whole loop. Type the slash commands in Claude Code.</p>
-  <h3 id="quickstart-step-1-onboard">Step 1 — Onboard</h3>
+  <h3 id="quickstart-step-1-onboard">Step 1: Onboard</h3>
   <pre><code>/onboard</code></pre>
   <p>Claude reads what you scaffolded and installed (for example "Next.js + pnpm" or "Laravel + Vite"), shows the real commands from your own scripts, and sets the one <strong>Verify</strong> command every feature must pass. Say yes to apply it.</p>
-  <h3 id="quickstart-step-2-plan">Step 2 — Plan</h3>
+  <h3 id="quickstart-step-2-plan">Step 2: Plan</h3>
   <pre><code>/plan</code></pre>
   <p>A short interview about the product, users, roles and data. You get <code>factory/project-plan.md</code> and a numbered feature list in <code>factory/build-plan.md</code>:</p>
   <pre><code>- [ ] 1. **Auth** - Sign up, sign in, sign out · needs: none
 - [ ] 2. **Profile** - Edit your own profile · needs: 1
 - [ ] 3. **Projects** - Create and list projects · needs: 1</code></pre>
   <p><code>needs:</code> is the key to parallel work: 2 and 3 both depend only on 1, so once Auth ships they can both be in flight at the same time.</p>
-  <h3 id="quickstart-step-3-design-system-if-your-app-has-a-ui">Step 3 — Design system (if your app has a UI)</h3>
+  <h3 id="quickstart-step-3-design-system-if-your-app-has-a-ui">Step 3: Design system (if your app has a UI)</h3>
   <pre><code>/design system</code></pre>
   <p>Pick one of two directions. Claude writes your design tokens and <code>factory/context/design-system.md</code>.</p>
-  <h3 id="quickstart-step-4-specs">Step 4 — Specs</h3>
+  <h3 id="quickstart-step-4-specs">Step 4: Specs</h3>
   <pre><code>/spec 1</code></pre>
   <p>Read the spec in <code>factory/work/1-auth/spec.md</code>, answer any open questions, then approve it when Claude asks.</p>
-  <h3 id="quickstart-step-5-build">Step 5 — Build</h3>
+  <h3 id="quickstart-step-5-build">Step 5: Build</h3>
   <pre><code>/forge</code></pre>
   <p>Auth gets its own worktree (dependencies installed) and goes through build, verify, UI review and security audit, all in your session. You get a summary and a "try it" line, and <code>/forge</code> stops there.</p>
-  <h3 id="quickstart-step-6-land">Step 6 — Land</h3>
+  <h3 id="quickstart-step-6-land">Step 6: Land</h3>
   <pre><code>/land</code></pre>
   <p>Claude re-checks the gate and asks <em>"Merge Auth into main?"</em> Say yes. Now <code>/clear</code>, run <code>/spec 2 3</code> → approve, then <code>/forge 2</code>. Want both at once? Open a second terminal and run <code>/forge 3</code> there.</p>
   <div class="callout tip"><strong>Tip:</strong> at any time, <code>/status</code> tells you where things stand and the single best next command.</div>
@@ -299,7 +299,7 @@ node scripts/factory.mjs sync
 node scripts/factory.mjs worktree 2
 node scripts/factory.mjs worktree 3</code></pre>
   <div class="scroll-x"><table>
-    <thead><tr><th>Terminal A — Claude Code</th><th>Terminal B — Codex</th></tr></thead>
+    <thead><tr><th>Terminal A: Claude Code</th><th>Terminal B: Codex</th></tr></thead>
     <tbody>
       <tr><td><code>cd ../my-app.worktrees/2-profile</code></td><td><code>cd ../my-app.worktrees/3-projects</code></td></tr>
       <tr><td><code>/build 2</code>, <code>/verify 2</code>, <code>/secure 2</code></td><td><code>$build 3</code>, <code>$verify 3</code>, <code>$secure 3</code></td></tr>
@@ -434,7 +434,7 @@ branch: "feature/projects"
     <li><strong>Goal</strong>: two sentences.</li>
     <li><strong>Requirements (verbatim)</strong>: lines copied from your PRD and decisions.</li>
     <li><strong>Scope</strong>: in and out.</li>
-    <li><strong>Acceptance criteria</strong>: EARS sentences with IDs, e.g. <code>AC1 — WHEN a signed-in user submits a valid name THE SYSTEM SHALL create the project</code>, plus a state table.</li>
+    <li><strong>Acceptance criteria</strong>: EARS sentences with IDs, e.g. <code>AC1: WHEN a signed-in user submits a valid name THE SYSTEM SHALL create the project</code>, plus a state table.</li>
     <li><strong>Security</strong>: data classes, entry points, authorization matrix, security requirements (SR), abuse cases (AB).</li>
     <li><strong>Design</strong>: UI link, files, data contracts, new dependencies (default none).</li>
     <li><strong>Build steps</strong>: 3–8 checkboxes, each with a Done-when. The last one is always security tests.</li>
@@ -475,7 +475,7 @@ branch: "feature/projects"
     <li><strong><code>ui-lint</code></strong> flags raw colors and sizes outside token files, gradient text, purple gradients, glass blur, heavy shadows, decorative emoji, slop words and vague buttons.</li>
     <li><strong>The UI critic</strong> reviews screenshots at 375, 768 and 1440 px when Playwright or golden tests exist, and scores the result out of 12. It needs 10 or more, with no slop on the main flow.</li>
   </ol>
-  <p>The full rules are in <code>.claude/skills/design/reference/anti-slop.md</code> and <code>ux-checklist.md</code>. A line can opt out with <code>ui-lint: allow — &lt;reason&gt;</code> when your design system permits it.</p>
+  <p>The full rules are in <code>.claude/skills/design/reference/anti-slop.md</code> and <code>ux-checklist.md</code>. A line can opt out with <code>ui-lint: allow: &lt;reason&gt;</code> when your design system permits it.</p>
   <div class="next"><a href="#stacks">Your stack →</a></div>
 </section>
 
