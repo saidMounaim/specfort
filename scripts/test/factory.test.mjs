@@ -12,7 +12,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const CLI = path.join(REPO, "scripts", "factory.mjs");
 const HOOKS = path.join(REPO, ".claude", "hooks");
 process.chdir(REPO);
-const { detectStacks, globsOverlap, scanText, tomlDeps, uiLintText } = await import(CLI);
+const { detectStacks, globsOverlap, parseReceipts, scanText, tomlDeps, uiLintText } = await import(CLI);
 
 const CREATED = [];
 function tmp(name) { const d = fs.mkdtempSync(path.join(os.tmpdir(), `factory-${name}-`)); CREATED.push(d); return d; }
@@ -251,21 +251,78 @@ describe("guard-agents", () => {
     test(`block ${t ?? "default agent"}`, () => assert.equal(runHook("guard-agents.mjs", ev(t)), "block"));
 });
 
+// ---------- receipts ----------
+describe("receipts", () => {
+  const A = "aaaaaaaa1111aaaa", B = "bbbbbbbb2222bbbb";
+  const head = (gate, result = "pass") => `## ${gate} \u2014 ${result}\n`;
+  const full = (gate, fp, result) => `${head(gate, result)}- When: 2026-12-24 · Reviewer: same-session · Model: unknown\n- Fingerprint: ${fp} · Commit: 1234567\n- Evidence: npm test\n`;
+
+  test("the layout shown in _template/review.md is read", () => {
+    const sample = fs.readFileSync(path.join(REPO, "factory/work/_template/review.md"), "utf8").match(/<!--\n([\s\S]*?)-->/)[1];
+    const receipt = sample.replace(/Fingerprint: <[^>]*>/, `Fingerprint: ${A}`);
+    assert.notEqual(receipt, sample, "the template shows where the fingerprint goes");
+    assert.deepEqual(parseReceipts(receipt).verify, { result: "pass", fingerprint: A });
+  });
+  test("several receipts, each with its own fingerprint", () => {
+    const r = parseReceipts(`# Gate receipts\n\n${full("verify", A)}\n${full("secure", B)}`);
+    assert.equal(r.verify.fingerprint, A);
+    assert.equal(r.secure.fingerprint, B);
+  });
+  test("fingerprint first, in backticks, and CRLF line endings are read", () => {
+    assert.equal(parseReceipts(`${head("verify")}- Fingerprint: \`${A}\`\n- When: now\n`).verify.fingerprint, A);
+    assert.equal(parseReceipts(full("verify", A).replace(/\n/g, "\r\n")).verify.fingerprint, A);
+  });
+  test("the last receipt of a gate wins", () => {
+    assert.deepEqual(parseReceipts(full("verify", A) + "\n" + full("verify", B, "fail")).verify, { result: "fail", fingerprint: B });
+  });
+  test("an empty receipt never borrows the next one's fingerprint", () => {
+    const r = parseReceipts(head("verify") + full("secure", A));
+    assert.deepEqual(r, { verify: { result: "pass", fingerprint: null }, secure: { result: "pass", fingerprint: A } });
+    assert.equal(parseReceipts(`${head("verify")}\n## Notes\n- Fingerprint: ${A}\n`).verify.fingerprint, null);
+  });
+  test("a failed receipt stays failed when a passing one follows", () => {
+    assert.equal(parseReceipts(head("verify", "fail") + full("secure", A)).verify.result, "fail");
+  });
+  test("a receipt inside a comment is ignored", () => {
+    assert.deepEqual(parseReceipts(`<!--\n${full("verify", A)}-->\n`), {});
+  });
+});
+
+// ---------- fixture: a small project of its own ----------
+// Never copied from the surrounding project: its plan, config, items and history are the user's.
+function fixture(name, config = {}) {
+  const d = tmp(name);
+  for (const p of ["scripts/factory.mjs", "factory/work/_template"]) fs.cpSync(path.join(REPO, p), path.join(d, p), { recursive: true });
+  return write(d, {
+    "factory/config.json": JSON.stringify({
+      schemaVersion: 1,
+      git: { defaultBranch: "main", featureBranchPrefix: "feature/", fixBranchPrefix: "fix/", worktreeRoot: "../{repo}.worktrees", worktreeSetup: "install", landing: "local-merge", ...config.git },
+      parallel: { maxConcurrent: 2, maxSpecsPerBatch: 5 },
+      hotFiles: config.hotFiles ?? [],
+      security: { asvsLevel: 2, blockingSeverities: ["P0", "P1"], secretScan: "always", auditCommand: null, sastCommand: null },
+      commands: {},
+    }),
+    "factory/build-plan.md": `# Build plan
+
+- [ ] 1. **Auth** - Sign up and sign in \u00b7 needs: none
+- [ ] 2. **Profile** - Edit your own profile \u00b7 needs: 1
+- [ ] 3. **Projects** - Create and list projects \u00b7 needs: 1
+`,
+  });
+}
+
 // ---------- end-to-end: worktree → gate → archive ----------
 test("e2e: parallel scheduling, fences, receipts, gate, archive", () => {
-  const d = tmp("e2e");
+  const d = fixture("e2e", { hotFiles: ["package.json"] });
   const sh = (args, cwd = d) => execFileSync(args[0], args.slice(1), { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   const cli = (args, cwd = d) => spawnSync("node", ["scripts/factory.mjs", ...args], { cwd, encoding: "utf8" });
   sh(["git", "init", "-q", "-b", "main"]); sh(["git", "config", "user.email", "t@t"]); sh(["git", "config", "user.name", "t"]);
-  for (const p of ["factory", "scripts", ".claude"]) fs.cpSync(path.join(REPO, p), path.join(d, p), { recursive: true });
-  fs.rmSync(path.join(d, "factory", "stack.json"), { force: true });
   write(d, { "src/auth/index.ts": "export const a = 1\n" });
   sh(["git", "add", "-A"]); sh(["git", "commit", "-qm", "init"]);
   for (const id of ["1", "2", "3"]) assert.equal(cli(["new", id]).status, 0);
   const spec = (n) => path.join(d, "factory", "work", n, "spec.md");
   for (const [n, area, extra] of [["1-auth", "auth", ""], ["2-profile", "profile", '\n  - "package.json"'], ["3-projects", "projects", '\n  - "package.json"']])
     fs.writeFileSync(spec(n), fs.readFileSync(spec(n), "utf8").replace('"src/example/**"', `"src/${area}/**"${extra}`));
-  fs.writeFileSync(path.join(d, "factory", "config.json"), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(d, "factory", "config.json"), "utf8")), hotFiles: ["package.json"] }));
   for (const id of ["1", "2", "3"]) cli(["set", id, "approved"]);
   const ready1 = JSON.parse(cli(["ready", "--json"]).stdout);
   assert.deepEqual(ready1.batch.map(b => b.name), ["1-auth"], "2 and 3 need 1 first");
@@ -283,7 +340,11 @@ test("e2e: parallel scheduling, fences, receipts, gate, archive", () => {
   sh(["git", "add", "-A"], wt); sh(["git", "commit", "-qm", "feat: auth"], wt);
   assert.equal(cli(["gate", "1"], wt).status, 1, "no receipts yet");
   const fp = cli(["fingerprint"], wt).stdout.trim();
-  fs.appendFileSync(path.join(wt, "factory/work/1-auth/review.md"), `\n## verify — pass\n- Fingerprint: ${fp}\n\n## secure — pass\n- Fingerprint: ${fp}\n`);
+  const review = path.join(wt, "factory/work/1-auth/review.md"), blank = fs.readFileSync(review, "utf8");
+  fs.writeFileSync(review, `${blank}\n## verify \u2014 pass\n## secure \u2014 pass\n- Fingerprint: ${fp}\n`);
+  assert.match(cli(["gate", "1"], wt).stdout, /✗ verify receipt/, "a receipt without a fingerprint does not pass");
+  // The template's layout, then the older one with the fingerprint first.
+  fs.writeFileSync(review, `${blank}\n## verify \u2014 pass\n- When: 2026-12-24 · Reviewer: same-session\n- Fingerprint: ${fp} · Commit: 1234567\n\n## secure \u2014 pass\n- Fingerprint: ${fp}\n`);
   fs.appendFileSync(path.join(wt, "factory/work/1-auth/findings.md"), "\n### F-01 [P1] open — missing rate limit\n");
   assert.equal(cli(["gate", "1"], wt).status, 1, "open P1 blocks");
   const fpath = path.join(wt, "factory/work/1-auth/findings.md");
@@ -314,17 +375,15 @@ test("e2e: parallel scheduling, fences, receipts, gate, archive", () => {
 });
 
 test("worktree: setup commands, ~ in worktreeRoot, empty folder removed with the last worktree", () => {
-  const d = tmp("setup"), home = tmp("home");
+  const d = fixture("setup", { git: { worktreeRoot: "~/wt/{repo}" } }), home = tmp("home");
   const env = { ...process.env, HOME: home, USERPROFILE: home };
   const sh = (args) => execFileSync(args[0], args.slice(1), { cwd: d, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   const cli = (args) => spawnSync("node", ["scripts/factory.mjs", ...args], { cwd: d, encoding: "utf8", env });
   const json = (out) => JSON.parse(out.slice(0, out.indexOf("\n}\n") + 2));
   sh(["git", "init", "-q", "-b", "main"]); sh(["git", "config", "user.email", "t@t"]); sh(["git", "config", "user.name", "t"]);
-  for (const p of ["factory", "scripts"]) fs.cpSync(path.join(REPO, p), path.join(d, p), { recursive: true });
   const cfgPath = path.join(d, "factory", "config.json");
   const cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
-  cfg.git.worktreeRoot = "~/wt/{repo}";
-  write(d, { "factory/config.json": JSON.stringify(cfg), "package.json": "{}", "package-lock.json": "{}", "api/composer.json": "{}", "api/composer.lock": "{}" });
+  write(d, { "package.json": "{}", "package-lock.json": "{}", "api/composer.json": "{}", "api/composer.lock": "{}" });
   sh(["git", "add", "-A"]); sh(["git", "commit", "-qm", "init"]);
   for (const id of ["1", "2"]) { assert.equal(cli(["new", id]).status, 0); cli(["set", id, "approved"]); }
   sh(["git", "add", "-A"]); sh(["git", "commit", "-qm", "specs"]);
@@ -396,4 +455,17 @@ describe("installer", { skip: !fs.existsSync(INSTALLER) && "installer not presen
     assert.equal(now.match(/^## /gm).length, 6);
     assert.doesNotMatch(update(d).stdout, /AGENTS\.md/, "second update changes nothing");
   });
+});
+
+// ---------- npm package (only in the Specfort source repo) ----------
+test("npm package: no history, board or work items of this repo", { skip: !fs.existsSync(INSTALLER) && "source repo only" }, () => {
+  const d = tmp("pack");
+  // Work on a copy, with one of everything that must stay out.
+  for (const p of ["bin", "scripts", "factory", "package.json"]) fs.cpSync(path.join(REPO, p), path.join(d, p), { recursive: true });
+  write(d, { "factory/board.md": "x", "factory/stack.json": "{}", "factory/history/2026-01-01-old/spec.md": "x", "factory/work/9-secret/spec.md": "x" });
+  const r = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: d, encoding: "utf8", shell: process.platform === "win32" });
+  assert.equal(r.status, 0, r.stderr);
+  const files = JSON.parse(r.stdout)[0].files.map((f) => f.path).filter((f) => f.startsWith("factory/"));
+  assert.deepEqual(files.filter((f) => /^factory\/(history|board\.md|stack\.json)/.test(f) || (f.startsWith("factory/work/") && !f.startsWith("factory/work/_template/"))), []);
+  for (const f of ["factory/config.json", "factory/build-plan.md", "factory/NOTICE.md", "factory/work/_template/spec.md", "factory/work/_template/review.md"]) assert.ok(files.includes(f), `${f} is packed`);
 });

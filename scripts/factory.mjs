@@ -447,11 +447,13 @@ function parseFindings(text) {
   return [...text.matchAll(/^###\s+(F-\d+)\s+\[(P[0-3])\]\s+(open|fixed|closed|accepted)\b/gim)]
     .map(m => ({ id: m[1], sev: m[2].toUpperCase(), status: m[3].toLowerCase() }));
 }
-function parseReceipts(text) {
-  text = stripComments(text);
+// Each "## " section is read by itself: a receipt never takes a neighbour's fingerprint. The last one per gate wins.
+export function parseReceipts(text) {
   const out = {};
-  for (const m of text.matchAll(/^##\s+(spec|verify|ui|secure|review|threat)\s+—\s+(pass|fail|changes-requested)[^\n]*\n([\s\S]*?)(?=\n##\s|$)/gim)) {
-    const fp = m[3].match(/Fingerprint:\s*`?([0-9a-f]{8,})`?/i);
+  for (const section of stripComments(text).split(/^(?=##\s)/m)) {
+    const m = section.match(/^##\s+(spec|verify|ui|secure|review|threat)\s+—\s+(pass|fail|changes-requested)/i);
+    if (!m) continue;
+    const fp = section.match(/Fingerprint:\s*`?([0-9a-f]{8,})`?/i);
     out[m[1].toLowerCase()] = { result: m[2].toLowerCase(), fingerprint: fp?.[1] ?? null };
   }
   return out;
