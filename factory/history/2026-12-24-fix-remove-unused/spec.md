@@ -2,7 +2,7 @@
 id: "fix-remove-unused"
 title: "Stop installing the self-tests, remove two unread settings"
 kind: fix
-status: ready
+status: shipped
 approved: "25643aa8bbf68e4f"
 risk: low
 ui: false
