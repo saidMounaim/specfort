@@ -2,7 +2,7 @@
 id: "fix-guard-long-commands"
 title: "Limit very long commands in guard-bash"
 kind: fix
-status: ready
+status: shipped
 approved: "c264e62f783570dd"
 risk: high
 ui: false
