@@ -25,7 +25,10 @@ export function block(reason) {
 export function ask(reason) {
   // Codex does not support "ask" in hooks: it would report an error and run the command.
   if (CODEX) block(`${reason}\nCodex cannot ask from a hook, so this is blocked. Do not work around it: ask the user to run it, or make the change, themselves.`);
-  process.stdout.write(JSON.stringify({
+  if (reason.length > 4000) reason = `${reason.slice(0, 3000)}\n[… ${(reason.length - 3500).toLocaleString("en-US")} characters not shown …]\n${reason.slice(-500)}`;
+  // Claude Code runs the command when this JSON is not complete. process.stdout.write can lose the end
+  // of a long text at exit. This write waits until all of it is out, and an error here blocks.
+  fs.writeFileSync(1, JSON.stringify({
     hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: `[specfort guard] ${reason}` },
   }));
   process.exit(0);
@@ -50,7 +53,10 @@ export const SECRET_FILE = /(^|\/)(\.env(\.(?!example$)[^/]*)?|\.envrc|[^/]*\.pe
 
 // Files that hold the rules: a human confirms every change. Hooks count in every folder, because
 // Codex runs the nearest ones: a planted copy would replace the real guard.
-const GUARDRAIL = /^(\.claude\/settings(\.local)?\.json|(.*\/)?\.claude\/hooks\/.*|\.codex\/(?!worktrees\/).*|\.github\/workflows\/.*|\.husky\/.*|factory\/config\.json|factory\/context\/security-standards\.md|AGENTS\.md|factory\/AGENTS\.factory\.md|CLAUDE\.md)$/i;
+const HOOK_FILES = /\.claude\/hooks\/.*/.source;
+const RULE_FILES = /\.claude\/settings(\.local)?\.json|\.codex\/(?!worktrees\/).*|\.github\/workflows\/.*|\.husky\/.*|factory\/config\.json|factory\/context\/security-standards\.md|AGENTS\.md|factory\/AGENTS\.factory\.md|CLAUDE\.md/.source;
+const GUARDRAIL = new RegExp(`^((.*/)?${HOOK_FILES}|${RULE_FILES})$`, "i");
+const GUARDRAIL_END = new RegExp(`(^|/)(${HOOK_FILES}|${RULE_FILES})$`, "i"); // a path that ends in one, in a single pass
 export const isGuardrail = (rel) => GUARDRAIL.test(rel);
 // The same for a path in a shell command, where the folder it runs in is not certain. Whole folders count too.
 // Inside the project only the part below its root counts: Codex keeps worktrees in ~/.codex/worktrees.
@@ -61,7 +67,7 @@ export function isGuardrailInShell(word, root) {
     if (rel && !rel.startsWith("..") && !path.isAbsolute(rel)) word = rel;
   }
   const p = path.posix.normalize(word.replace(/\\/g, "/")).replace(/\/+$/, "");
-  return p.split("/").some((_, i, parts) => isGuardrail(parts.slice(i).join("/"))) || /(^|\/)(\.claude(\/hooks)?|\.codex|\.github(\/workflows)?|\.husky|factory(\/context)?)(\/\*+)?$/i.test(p);
+  return GUARDRAIL_END.test(p) || /(^|\/)(\.claude(\/hooks)?|\.codex|\.github(\/workflows)?|\.husky|factory(\/context)?)(\/\*+)?$/i.test(p);
 }
 
 // Does a path with shell wildcards (*, ?, [ab], {a,b}) match one of these paths? As in a shell, * skips dotfiles.
@@ -143,13 +149,18 @@ function matches(pattern, file) {
 }
 // git.defaultBranch from factory/config.json. A broken file changes nothing: the usual names still count.
 export function defaultBranch(root) {
-  try { return JSON.parse(fs.readFileSync(path.join(root, "factory", "config.json"), "utf8")).git.defaultBranch; } catch { return undefined; }
+  const file = path.join(root, "factory", "config.json");
+  try {
+    const stat = fs.statSync(file);
+    if (!stat.isFile() || stat.size > 1_000_000) return undefined; // reading a named pipe never ends
+    return JSON.parse(fs.readFileSync(file, "utf8")).git.defaultBranch;
+  } catch { return undefined; }
 }
 
 // Paths named in a Codex apply_patch. null when it is not a patch we can read.
 export function patchFiles(text) {
   if (typeof text !== "string" || !text.includes("*** Begin Patch")) return null;
-  const files = [...text.matchAll(/^[ \t]*\*\*\* (?:Add File|Update File|Delete File|Move to):[ \t]*(.+?)[ \t]*\r?$/gm)].map(m => m[1].replace(/^(["'])(.*)\1$/, "$2"));
+  const files = [...text.matchAll(/^[ \t]*\*\*\* (?:Add File|Update File|Delete File|Move to):(.+)$/gm)].map(m => m[1].trim().replace(/^(["'])(.*)\1$/, "$2")).filter(Boolean);
   return files.length ? files : null;
 }
 

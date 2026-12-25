@@ -11,6 +11,10 @@ const ev = await readEvent();
 const given = ev?.tool_input?.command;
 const cmd = Array.isArray(given) && given.every(w => typeof w === "string") ? given.join(" ") : given;
 if (typeof cmd !== "string" || !cmd.trim()) block("the guard could not read this command, so it is blocked to stay safe.");
+// Checking takes longer the longer a command is, and a guard that runs out of time may not block.
+// Not a question: nobody can judge this much text, and padding must not turn a block into one.
+const MAX_LENGTH = 65_536;
+if (cmd.length > MAX_LENGTH) block(`this command has ${cmd.length.toLocaleString("en-US")} characters, and the guard checks at most ${MAX_LENGTH.toLocaleString("en-US")}. Write long content to a file with the edit tool, or split the command.`);
 const c = cmd.replace(/\s+/g, " ");
 
 // --- push or force-push? ---
@@ -176,9 +180,12 @@ const start = startFolder();
 const gitDirs = new Set([start]); // every folder git may run in
 // here: a commit that runs in the current folder, not in the one full path given with -C
 const seen = { commits: false, here: false, merges: false, toDefault: false, unknownDir: false, dependency: false, printenv: false, risky: "" };
+const MAX_LOOKUPS = 2000; // on disk, for the whole command: one can be slow in a deep folder or through links
+let lookups = 0;
 function gitIn(to) {
   if (!to) return;
-  if (/[$*?[{]|^~[^/]/.test(to) || gitDirs.size > 50) { seen.unknownDir = true; return; } // cd "$DIR"
+  if (/[$*?[{]|^~[^/]/.test(to) || gitDirs.size > 50 || lookups > MAX_LOOKUPS) { seen.unknownDir = true; return; } // cd "$DIR"
+  lookups += gitDirs.size;
   let there = false;
   for (const d of [...gitDirs]) {
     const dir = path.resolve(d, to.replace(/^~(?=\/|$)/, os.homedir()));
@@ -326,7 +333,7 @@ function inOrder(...parts) {
   }) };
 }
 const NEVER = [
-  [/\brm\s+(-[a-z]*r[a-z]*f|-[a-z]*f[a-z]*r)[a-z]*\s+(\/|~|\$HOME|\.\.?)(\s|\/?$|\/\*)/i, "recursive delete of /, ~, . or .. is never allowed"],
+  [/\brm\s+-(?=[a-z]*r)(?=[a-z]*f)[a-z]+\s+(\/|~|\$HOME|\.\.?)(\s|\/?$|\/\*)/i, "recursive delete of /, ~, . or .. is never allowed"],
   [/\b(curl|wget)\b[^|]*\|\s*(sudo\s+)?(ba|z|fi)?sh\b/i, "piping a download into a shell is never allowed"],
   [/\s--no-verify\b/, "skipping git hooks (--no-verify) is never allowed"],
   [/\bgit\s+config\b.*\bcore\.hooksPath\b/, "changing git hooks path is never allowed"],
@@ -335,7 +342,8 @@ const NEVER = [
   [/\b(cat|less|head|tail|cp|scp|base64)\b[^;&|]*(\.pem|\.key|id_rsa|id_ed25519|\.npmrc|\.netrc|\.aws\/credentials)/i, "agents may not read key or credential files"],
   [/\bchmod\s+(-R\s+)?777\b/, "chmod 777 is never allowed"],
   [inOrder(/\bgit\b/i, /\b(commit|tag|notes)\b/i, /(co-authored-by:[^\n]*(claude|anthropic|openai|copilot|gpt|gemini|codex|\bai\b)|generated (by|with) [^\n]*(claude|\bai\b|copilot|codex))/i), "AI attribution (Co-Authored-By: Claude, \"Generated with...\") is never allowed in commits - remove that line"],
-  [/\bgh\s+pr\s+(create|edit)\b[\s\S]*(co-authored-by:[^\n]*(claude|anthropic|copilot|codex)|generated (by|with) [^\n]*(claude|\bai\b|copilot|codex))/i, "AI attribution is never allowed in pull requests - remove that line"],
+  ...[[/co-authored-by:/i, /claude|anthropic|copilot|codex/i], [/generated (by|with) /i, /claude|\bai\b|copilot|codex/i]]
+    .map(([mark, name]) => [inOrder(/\bgh\s+pr\s+(create|edit)\b/i, mark, name), "AI attribution is never allowed in pull requests - remove that line"]),
   [/\b(npm|pnpm|yarn)\s+(config\s+set|set)\s+.*(_authToken|registry)/i, "changing registry or auth tokens is never allowed"],
   [/\b(drop\s+(database|schema|table)|truncate\s+table)\b/i, "destructive SQL must be run by the user"],
   [/\b(prisma\s+migrate\s+reset|prisma\s+db\s+push\s+.*--accept-data-loss|artisan\s+(migrate:(fresh|reset|refresh)|db:wipe)|rails\s+db:(drop|reset|schema:load|purge)|rake\s+db:(drop|reset)|manage\.py\s+(flush|reset_db)|alembic\s+downgrade\s+base|dotnet\s+ef\s+database\s+drop|flyway\s+clean|supabase\s+db\s+reset|dropdb\b)/i, "data-destroying migrations/commands must be run by the user"],
@@ -349,7 +357,8 @@ const ASK = [
   [/\bgit\s+push\b/, "push to a remote"],
   [/\bgh\s+(pr\s+(create|merge)|release|repo\s+(delete|edit))\b/, "GitHub write action"],
   [/\b(npm|pnpm|yarn|bun)\s+publish\b|\bcargo\s+publish\b|\bgem\s+push\b|\btwine\s+upload\b|\b(uv|poetry)\s+publish\b|\b(flutter|dart)\s+pub\s+publish\b|\bdotnet\s+nuget\s+push\b|\bmvn\b.*\bdeploy\b|\bgradlew?\b.*\bpublish\b/, "publish a package"],
-  [/\b(fastlane|eas\s+(submit|build\s+.*--auto-submit)|xcrun\s+altool|flutter\s+build\s+\w+\s+.*--release.*upload)\b/i, "submit an app to a store"],
+  ...[/\b(fastlane|eas\s+submit|xcrun\s+altool)\b/i, inOrder(/\beas\s+build\s+/i, /--auto-submit\b/i), inOrder(/\bflutter\s+build\s+\w+\s+/i, /--release/i, /upload\b/i)]
+    .map((re) => [re, "submit an app to a store"]),
   [/\bgit\s+reset\s+--hard\b/, "discard commits/changes (reset --hard)"],
   [/\bgit\s+(clean\s+-[a-z]*f|branch\s+-D|worktree\s+remove\s+.*--force|checkout\s+--\s|restore\s+\.)/, "discard work"],
   [/\b(vercel|netlify|fly|flyctl|railway|wrangler|firebase|heroku|render|amplify|gcloud|az\s+webapp|eb|kamal|cap|dokku|serverless|sls|sst)\b.*\b(deploy|--prod|publish|up)\b/i, "deploy"],
@@ -360,7 +369,11 @@ if (wholeTree) ask(`This overwrites or deletes every file here, the guard files 
 if (folders.size > MAX_FOLDERS) ask(`This changes folder too often to see which files it writes. Approve only if you asked for it.\nCommand: ${cmd}`);
 const seenFrom = roots.length ? roots : [null, session]; // every root counts: the nearest one may be planted
 const startsIn = (word) => /^(\d+|-)$/.test(word) || path.isAbsolute(word) ? [] : [...folders].filter(d => d !== seenFrom.at(-1)).map(d => path.join(d, word)); // 2>&1 is not a file
-const guardrails = [...new Set(written)].filter(w => [w, ...startsIn(w)].some(p => (path.isAbsolute(p) ? seenFrom : [null]).some(r => isGuardrailInShell(p, r) || wildcardHits(p, r))));
+// Every name is checked from every folder against every root, and anyone can plant roots. So limit the letters to check.
+const names = [...new Set(written)], MAX_LETTERS = 10_000_000;
+const letters = seenFrom.length * (names.join("").length * (folders.size + 1) + names.length * [...folders].join("").length);
+if (letters > MAX_LETTERS) ask(`This writes to more paths than the guard can check. Approve only if you asked for it, or split the command.\nCommand: ${cmd}`);
+const guardrails = names.filter(w => [w, ...startsIn(w)].some(p => (path.isAbsolute(p) ? seenFrom : [null]).some(r => isGuardrailInShell(p, r) || wildcardHits(p, r))));
 if (guardrails.length) ask(`This writes to ${guardrails.join(", ")}, a guardrail/policy file. Changing it can weaken safety checks. Approve only if you asked for it.\nCommand: ${cmd}`);
 if (push) ask(`This will push to a remote. Approve only if you asked for it.\nCommand: ${cmd}`); // git -C dir push, and nested ones
 for (const [re, what] of ASK) if (re.test(c)) ask(`This will ${what}. Approve only if you asked for it.\nCommand: ${cmd}`);
@@ -376,9 +389,11 @@ const plainCommit = /\bgit\s+(commit|merge|rebase|cherry-pick)\b/.test(c);
 if (seen.commits || plainCommit) {
   if (!seen.here && !plainCommit) gitDirs.delete(start); // every commit names its own folder: git -C "/full/path" commit
   if (seen.toDefault) ask(`This switches to the default branch and writes to it.\nCommand: ${cmd}`);
+  const until = Date.now() + 3000; // for all folders together: git can wait forever, on a named pipe for example
   for (const cwd of gitDirs) {
     let branch = "";
-    try { branch = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch {}
+    try { branch = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: Math.max(1, until - Date.now()), killSignal: "SIGKILL" }).trim(); }
+    catch (e) { if (e.code === "ETIMEDOUT") ask(`The guard cannot see which branch this writes to: git does not answer in ${cwd}.\nCommand: ${cmd}`); }
     if (isDefault(branch)) ask(`This writes to the default branch "${branch}" (in ${cwd}).\nCommand: ${cmd}`);
   }
   if (seen.unknownDir) ask(`The guard cannot see which folder this commits in, so it may be the default branch. Use the full path instead of a variable.\nCommand: ${cmd}`);
